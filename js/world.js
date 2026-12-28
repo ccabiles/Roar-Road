@@ -3,6 +3,7 @@ import { sheet } from './skins.js';
 import { POSES } from './hero.js';
 import { THREE, bend, bendy, BUMP, fine, shine, mat, furry, rocky, woody, leafy, snowy, planky, mesh, ball, cyl, cone, group, starGeo, RoundBox, pill, lerp, clamp, ease } from './kit.js';
 import { blob, clay, nub } from './clay.js';
+import { Grade } from './grade.js';
 import { BOSSES, makeBoss, makeShot } from './bosses.js';
 const PI = Math.PI, CH = 40, V = THREE.Vector3;
 const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -28,7 +29,7 @@ export class World {
   constructor(canvas) {
     const r = this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.22; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.ratio = Math.min(devicePixelRatio, 1.5); r.setPixelRatio(this.ratio);
+    this.ratio = Math.min(devicePixelRatio, 1.5); r.setPixelRatio(this.ratio); this.grade = new Grade(r);
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog(0xffffff, 34, 112);
     this.cam = new THREE.PerspectiveCamera(52, 1, 0.1, 400); this.camPos = new V(0, 4, 8); this.camAt = new V(0, 1.5, -5);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4); s.add(this.hemi);
@@ -397,7 +398,7 @@ export class World {
     const hx = hero.x * (o.shot === 'title' ? 0 : 0.55); this.goal ??= new V(); this.goal.set(V2[0] * (tall > 1 ? 0 : 1) + hx, V2[1] + (o.up || 0) * 0.55, V2[2] * tall); o.cut ? this.camPos.copy(this.goal) : this.camPos.lerp(this.goal, g); this.goal.set(V2[3] * (tall > 1 ? 0 : 1) + hx, V2[4] + (o.up ? o.up * 0.5 : hero.y * 0.25), V2[5]); o.cut ? this.camAt.copy(this.goal) : this.camAt.lerp(this.goal, g);
     const f = 52 + (o.speed || 0) * 0.9; this.cam.fov += (f - this.cam.fov) * g; this.cam.updateProjectionMatrix(); this.cam.position.copy(this.camPos); this.cam.lookAt(this.camAt);
     this.dome.position.copy(this.camPos);
-    if (!this.still) this.gl.render(this.scene, this.cam);
+    this.grade.aim(this.landAt(dist), o.mood, o.cut ? 9 : dt); if (!this.still) { this.gl.render(this.scene, this.cam); if (!this.raw) this.grade.draw(!!fine.value); }
     // on slower laptops, quietly drop the bumps first, then the resolution
     if (dt < 0.2) this.avg = (this.avg || 0.017) * 0.98 + dt * 0.02; if (t > 5 && this.avg > 0.026 && fine.value) { fine.value = 0; this.cutAt = t; this.avg = 0.02; } else if (t > 5 && this.avg > 0.029 && this.ratio > 0.7 && t - (this.cutAt || 0) > 3) { this.ratio *= 0.8; this.gl.setPixelRatio(this.ratio); this.size(); this.cutAt = t; if (this.ratio < 1) this.gl.shadowMap.autoUpdate = true; }
   }
@@ -405,12 +406,12 @@ export class World {
   // a small picture of each character for the chooser
   icons(kinds) {
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 50), l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(-3, 5, 6); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a8c8, 2.2), l); s.background = C(0x5b4a94); c.position.set(0, 0.1, 5); this.gl.setPixelRatio(1); this.gl.setSize(120, 120, false);
-    const out = Object.fromEntries(kinds.map(k => { const g = this.prize(k); s.add(g); this.gl.render(s, c); const cv = document.createElement('canvas'); cv.width = cv.height = 120; cv.getContext('2d').drawImage(this.gl.domElement, 0, 0); s.remove(g); return [k, cv.toDataURL('image/jpeg', 0.9)]; })); this.gl.setPixelRatio(this.ratio); this.size(); return out;
+    const out = Object.fromEntries(kinds.map(k => { const g = this.prize(k); s.add(g); this.gl.render(s, c); this.grade.card(); const cv = document.createElement('canvas'); cv.width = cv.height = 120; cv.getContext('2d').drawImage(this.gl.domElement, 0, 0); s.remove(g); return [k, cv.toDataURL('image/jpeg', 0.9)]; })); this.gl.setPixelRatio(this.ratio); this.size(); return out;
   }
   portraits(heroes) {
     const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, 0.1, 50), l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(-3, 5, 6); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a8c8, 2.2), l); c.position.set(0.9, 2.3, 5.4); c.lookAt(0, 1.85, 0);
     this.gl.setPixelRatio(1); this.gl.setSize(220, 220, false);
-    const out = heroes.map(h => { const from = h.root.parent; s.background = C(h.c.card); s.add(h.root); h.root.position.set(0, 0, 0); h.turn = 0; for (let i = 0; i < 20; i++) h.update(0.05, 0.3, { speed: 0, face: 0, wave: true }); this.gl.render(s, c); const cv = document.createElement('canvas'); cv.width = cv.height = 220; cv.getContext('2d').drawImage(this.gl.domElement, 0, 0); s.remove(h.root); from?.add(h.root); return cv.toDataURL('image/jpeg', 0.9); });
+    const out = heroes.map(h => { const from = h.root.parent; s.background = C(h.c.card); s.add(h.root); h.root.position.set(0, 0, 0); h.turn = 0; for (let i = 0; i < 20; i++) h.update(0.05, 0.3, { speed: 0, face: 0, wave: true }); this.gl.render(s, c); this.grade.card(); const cv = document.createElement('canvas'); cv.width = cv.height = 220; cv.getContext('2d').drawImage(this.gl.domElement, 0, 0); s.remove(h.root); from?.add(h.root); return cv.toDataURL('image/jpeg', 0.9); });
     this.gl.setPixelRatio(this.ratio); this.size(); return out;
   }
 }
