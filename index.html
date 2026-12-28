@@ -76,6 +76,7 @@ canvas.cam{width:100%;height:100%;display:block}
 .two .stars.p0,.two .cue.p0{box-shadow:0 0 0 5px #ffc21a}.two .stars.p1,.two .cue.p1{box-shadow:0 0 0 5px #35d0ff}
 #wayPip1{display:none}.two #wayPip1{display:block;background:#35d0ff}.two #wayPip0{background:#ffc21a}.two #wayPip0{margin-left:-28px}.two #wayPip1{margin-left:-6px}
 .two #me{left:50%;transform:translateX(-50%)}.two #ear{left:50%;transform:translateX(-50%)}.two .cue[hidden]{display:none}
+.cue.aside{left:86%;top:96px;width:clamp(130px,15vw,180px)}.two .cue.aside{width:clamp(110px,12vw,150px);top:190px}.two .cue.aside.p0{left:12%}.two .cue.aside.p1{left:86%}
 body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max-width:135px}.hearts{position:absolute;left:18px;top:76px;display:flex;gap:3px;background:var(--paper);border-radius:20px;padding:4px 9px}.hearts span{position:relative;width:36px;height:36px}.hearts svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .hearts svg:first-child{fill:#d9cfe8}.hearts svg:last-child{fill:#f0445a}
 .hearts.hurt{animation:hurt .5s}@keyframes hurt{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
@@ -101,7 +102,8 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
     <div class="row" id="sides" role="group" aria-label="Player"><button class="soft" id="side0"></button><button class="soft" id="side1"></button></div>
     <div id="cast" role="group" aria-label="Characters"></div>
     <p id="pickNote" role="status"></p>
-    <div class="row"><button class="soft" id="pickBack">Back</button><button class="soft" id="short" aria-pressed="true">Short trip, 5 min</button><button class="soft" id="long" aria-pressed="false">Long trip, 8 min</button><button class="soft" id="nocam">Play with keys</button><button class="big" id="go">Go!</button></div>
+    <div class="row" role="group" aria-label="Trip"><button class="soft" id="trip-home" aria-pressed="true">Valley, woods, snow<br>5 min</button><button class="soft" id="trip-far" aria-pressed="false">Beach, jungle, space<br>5 min</button><button class="soft" id="trip-all" aria-pressed="false">All six lands<br>7 min</button></div>
+    <div class="row"><button class="soft" id="pickBack">Back</button><button class="soft" id="nocam">Play with keys</button><button class="big" id="go">Go!</button></div>
   </div>
 </section>
 

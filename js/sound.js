@@ -33,7 +33,7 @@ export class Sound {
     const c = this.ctx; if (c.state !== 'running') return;
     if (this.next < c.currentTime) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.18) {
-      const Z = [{ k: 60, ch: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], w: 'triangle' }, { k: 57, ch: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], w: 'sine' }, { k: 62, ch: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], w: 'triangle' }][this.zone % 3];
+      const Z = [{ k: 60, ch: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], w: 'triangle' }, { k: 57, ch: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], w: 'sine' }, { k: 62, ch: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], w: 'triangle' }, { k: 65, ch: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], w: 'triangle' }, { k: 55, ch: [[0, 4, 7], [10, 14, 17], [5, 9, 12], [0, 4, 7]], w: 'triangle' }, { k: 64, ch: [[0, 7, 11], [5, 9, 16], [2, 9, 12], [7, 11, 14]], w: 'sine' }][this.zone % 6];
       const s = this.step, bar = Math.floor(s / 8), ch = Z.ch[bar % 4], t = this.next, m = this.music, i = s % 8;
       const pat = [0, 2, 1, 2, 0, 1, 2, 1], tune = [[2, , 1, , 2, , , 0], [1, , 2, 2, , 1, , ], [2, , , 1, 0, , 1, ], [0, , 1, , 2, , , ]][(bar + (bar >> 2)) % 4];
       this.tone(hz(Z.k + 12 + ch[pat[i]]), t, 0.28, 0.07, Z.w, m);
