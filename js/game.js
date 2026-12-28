@@ -521,7 +521,7 @@ function step(dt) {
   if (G.state !== 'paused') prizes(dt);
   for (const p of G.players) if (p.cue) drawKid($('cue' + p.k).querySelector('svg'), p.cue, G.t);
   if (G.camera && (G.state === 'play' || G.state === 'end') && (G.fr = !G.fr)) mirror($('camSmall'));
-  world.update(dt, G.dist, { x, y }, { shot, up: G.state === 'play' ? G.players.reduce((q, p) => q + (p.up || 0), 0) / G.players.length : 0, speed: G.state === 'play' ? G.speed : 0, cut: G.first === undefined }); G.first = 1;
+  world.update(dt, G.dist, { x, y }, { shot, up: G.state === 'play' ? G.players.reduce((q, p) => q + (p.up || 0), 0) / G.players.length : 0, speed: G.state === 'play' ? G.speed : 0, cut: G.first === undefined, mood: G.state === 'end' || G.state === 'play' && G.said.party ? 'party' : G.state === 'play' && G.fighting ? 'boss' : '' }); G.first = 1;
 }
 world.build(300); onStage(heroOf(G.chosen[0])); show('title'); requestAnimationFrame(frame);
 window.roar = { G, step, world, voice, keys, sound, get motions() { return motions; } };
