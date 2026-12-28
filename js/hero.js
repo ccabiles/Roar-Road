@@ -100,6 +100,7 @@ export class Hero {
     this.body.position.y = bob - c * 0.36; this.body.scale.set(1 + c * 0.12 + this.squash * 0.2, 1 - c * 0.3 - this.squash * 0.25, 1 + c * 0.12 + this.squash * 0.2);
     this.body.rotation.x = c * 0.35 + (flying ? 0.45 : moving && !P ? run * 0.2 : 0); this.body.rotation.z = -(o.lean || 0) * 0.22;
     this.head.rotation.x = -c * 0.3 - (o.roar ? 0.35 : 0) + (o.look || 0); this.head.rotation.z = moving ? w * 0.05 : Math.sin(t * 1.3) * 0.05;
+    if (o.groove) { const q = o.groove, m = Math.sin(t * 6.5); this.body.position.y += Math.abs(m) * 0.16 * q; this.body.rotation.z += m * 0.2 * q; this.head.rotation.z -= m * 0.22 * q; this.body.rotation.y = Math.sin(t * 3.25) * 0.35 * q; } else this.body.rotation.y *= 0.8;
     this.arms.forEach((A, i) => {
       let a = 0.35, f = 0.25, sw = moving ? w * A.s * (0.5 + run * 0.6) : 0, bendx = moving && !o.tiptoe ? -0.9 * run - 0.3 : 0;
       if (flying) { a = f = 1.5 + Math.sin(t * 11) * (0.12 + o.fly * 0.7); sw = bendx = 0; }
@@ -107,6 +108,7 @@ export class Hero {
       if (o.tiptoe) { a = 0.9; f = 1.6 + w * 0.2; sw = 0; }
       const L = o.live?.[o.face === 0 ? 1 - i : i]; if (L && L.ok && !o.air && (L.up > 0.75 || L.fore > 1.2 || L.fore < -0.5)) { a = clamp(L.up, 0, 3.1); f = L.fore < -1.5 ? L.fore + 2 * PI : L.fore; sw = bendx = 0; }
       if (P) { a = P.arm[0]; f = P.arm[1]; sw = bendx = 0; if (o.pose === 'airplane') a = f += Math.sin(t * 3) * 0.12 * A.s; }
+      if (o.groove && !L?.ok) { a = 1.4 + Math.sin(t * 6.5 + i * PI) * 0.9; f = a + 0.7; sw = bendx = 0; }
       if (o.wave && A.s > 0) { a = 2.2; f = 2.7 + Math.sin(t * 9) * 0.45; }
       if (this.toss > 0 && A.s > 0) { const q = 1 - this.toss / 0.4; a = q < 0.35 ? 2.9 : 2.9 - (q - 0.35) * 3; f = a + (q < 0.35 ? 0.7 : -0.1); bendx = 0; sw = q < 0.35 ? 0.5 : -1.3; }
       if (o.cheer) { a = 2.6 + Math.sin(t * 10 + i) * 0.25; f = a; }

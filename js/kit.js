@@ -2,6 +2,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { find } from './skins.js';
 export { THREE };
+// Soft light: it wraps round every shape instead of stopping at a hard edge, with a gentle glow along the outline and calmer colours.
+const chunk = THREE.ShaderChunk, soften = (name, a, b) => { chunk[name] = chunk[name].replace(a, b); };
+soften('lights_physical_pars_fragment', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance', 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) * 0.62 + 0.38 );\n\tvec3 irradiance');
+soften('lights_physical_pars_fragment', 'reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * specularBRDF'); // shine keeps the plain light, or it sparkles at the edges
+chunk.lights_fragment_end += '\nreflectedLight.indirectDiffuse += material.diffuseColor * pow3( 1.0 - saturate( dot( normal, geometryViewDir ) ) ) * 0.22;';
+chunk.opaque_fragment = 'outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.3, 0.59, 0.11 ) ) ), outgoingLight, 0.86 );\n' + chunk.opaque_fragment;
 export const bend = { value: new THREE.Vector2(0, -0.0016) };
 export function bendy(m, extra, key = 'plain') {
   m.onBeforeCompile = s => {
@@ -18,7 +24,7 @@ export const BUMP = `vec3 bump(vec3 n,vec2 dh,float k){vec3 a=dFdx(-vViewPositio
 // Wraps a surface round any shape from three sides, so shapes need no unwrapping and parts of any size match.
 // ts: repeats per metre. amt: how strong the light and dark are. bump: height in metres. grad: [low y, high y, darkness at the bottom].
 export function skin(m, name, { ts = 0.8, amt = 0.4, bump = 0.03, grad = [0, 1, 0] } = {}) {
-  const { map, mask } = find(name), u = { uFine: fine, uSkin: { value: map }, uMask: { value: mask }, uAmt: { value: new THREE.Vector3(ts, amt, bump) }, uGrad: { value: new THREE.Vector3(...grad) } };
+  const { map, mask } = find(name), u = { uFine: fine, uSkin: { value: map }, uMask: { value: mask }, uAmt: { value: new THREE.Vector3(ts, amt * 0.5, bump * 0.4) }, uGrad: { value: new THREE.Vector3(...grad) } };
   return bendy(m, s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = 'varying vec3 vAt,vFace; varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -30,7 +36,7 @@ export function skin(m, name, { ts = 0.8, amt = 0.4, bump = 0.03, grad = [0, 1, 
       .replace('void main() {', BUMP + 'void main() {')
       .replace('#include <color_fragment>', `#include <color_fragment>
         // only the sides that face us are read, and the slope only close by, where it can be seen
-        vec3 q3=vAt*uAmt.x,qx=dFdx(q3),qy=dFdy(q3),w3=vFace*vFace; w3*=w3; w3/=w3.x+w3.y+w3.z+1e-5; w3=max(w3-.12,0.); w3/=w3.x+w3.y+w3.z+1e-5; high=0.; rise=vec2(0.);
+        vec3 q3=vAt*uAmt.x,qx=dFdx(q3)*1.7,qy=dFdy(q3)*1.7,w3=vFace*vFace; w3*=w3; w3/=w3.x+w3.y+w3.z+1e-5; w3=max(w3-.12,0.); w3/=w3.x+w3.y+w3.z+1e-5; high=0.; rise=vec2(0.);
         vec2 f,fx,fy; float hx=0.,hy=0.,hz=0.,h0;
         if(w3.x>0.) hx=dot(textureGrad(uSkin,q3.zy,qx.zy,qy.zy),uMask); if(w3.y>0.) hy=dot(textureGrad(uSkin,q3.xz,qx.xz,qy.xz),uMask); if(w3.z>0.) hz=dot(textureGrad(uSkin,q3.xy,qx.xy,qy.xy),uMask);
         high=dot(vec3(hx,hy,hz),w3);

@@ -15,17 +15,18 @@ let tracker = null, stream = null, motions = [];
 const heroOf = id => heroes[CAST.findIndex(c => c.id === id)], onStage = (...list) => heroes.forEach(h => { h.crown.visible = false; h.root.scale.setScalar(1); list.includes(h) ? world.scene.add(h.root) : world.scene.remove(h.root); });
 
 // ---------- the trip
+const ANIMALS = { elephant: 'Stomp like an elephant! Boom, boom, boom!', frog: 'Hop like a frog! Ribbit, ribbit!', penguin: 'Waddle like a penguin! Side to side!' };
 const TRIPS = { home: [0, 1, 2], far: [3, 4, 5], all: [0, 1, 3, 4, 2, 5] };
 // Every trip draws a different mix of challenges, so it stays short but is never the same twice.
 function plan(route, mic, two) {
-  const poses = shuffle(Object.keys(POSES).filter(p => p !== 'idle')), n = route.length > 3 ? 3 : 4, list = [], first = shuffle(['fly', 'run', 'pose', 'wall', ...(mic ? ['shout', 'quiet'] : [])]), bag = [];
-  let d = 34, side = Math.random() < 0.5 ? -1 : 1, posed = 0; const special = () => { if (!bag.length) bag.push(...(list.length < 9 ? first : shuffle([...first]))); return bag.shift(); };
+  const poses = shuffle(Object.keys(POSES).filter(p => p !== 'idle')), n = route.length > 3 ? 3 : 4, list = [], first = shuffle(['fly', 'run', 'pose', 'wall', 'freeze', 'bubbles', 'beam', 'animal', ...(two ? ['team'] : []), ...(mic ? ['shout', 'quiet'] : [])]), zoo = shuffle(Object.keys(ANIMALS)), bag = [];
+  let d = 34, side = Math.random() < 0.5 ? -1 : 1, posed = 0, walks = 0; const special = () => { if (!bag.length) bag.push(...(list.length < 9 ? first : shuffle([...first]))); return bag.shift(); };
   route.forEach((_, i) => {
     const moves = shuffle(['jump', 'dodge', 'duck']).slice(0, route.length > 3 ? 2 : 3), land = []; if (!i) moves.sort((a, b) => (b === 'jump') - (a === 'jump')); // start with something easy
     for (let k = 0; k < Math.max(moves.length, n - 1); k++) { if (moves[k]) land.push(moves[k]); if (k < n - 1) land.push(special()); } if (route.length < 4 || i % 2) land.splice(4, 0, 'chest');
     for (const type of land) {
-      const e = { type, d, s: two ? [{}, {}] : [{}] }; if (type === 'dodge') e.free = side = -side; if (type === 'pose' || type === 'wall') e.pose = poses[posed++ % poses.length]; if (type === 'wall') e.d = d += 6;
-      e.len = type === 'quiet' ? 15 : type === 'run' ? 46 : type === 'fly' ? 52 : 0; list.push(e); d += e.len + 30; if (list.length === 1 || list.length === 9) { e.hint = true; d += 20; } // room to try a spin
+      const e = { type, d, s: two ? [{}, {}] : [{}] }; if (type === 'dodge') e.free = side = -side; if (type === 'animal') e.animal = zoo[walks++ % 3]; if (['pose', 'wall', 'team'].includes(type)) e.pose = poses[posed++ % poses.length]; if (type === 'wall') e.d = d += 6;
+      e.len = type === 'quiet' ? 15 : type === 'run' ? 46 : type === 'fly' ? 52 : type === 'beam' ? 17 : type === 'animal' ? 20 : 0; list.push(e); d += e.len + 30; if (list.length === 1 || list.length === 9) { e.hint = true; d += 20; } // room to try a spin
     }
   });
   list.push({ type: 'boss', d: d + 10, len: 0, s: two ? [{}, {}] : [{}] }); d += 40;
@@ -39,12 +40,12 @@ function setTrip() {
   const two = G.two, route = TRIPS[G.trip], trip = plan(route, voice.on || !G.camera, two);
   if (!G.camera) trip.list.forEach(e => { if (e.type === 'quiet') { e.type = 'jump'; e.len = 0; } });
   world.build(trip.length, two, route); G.landSeen = 0; G.ball = route.at(-1) === 5 ? 'moon balls' : 'snowballs'; G.events = trip.list; G.length = trip.length; G.dist = 0; G.speed = 0; G.said = {}; G.lostFor = 0; G.away = false;
-  G.players = (two ? [0, 1] : [0]).map(k => ({ k, c: CAST.find(c => c.id === G.chosen[k]), hero: heroOf(G.chosen[k]), motion: motions[k], cx: two ? (k ? 2.85 : -2.85) : 0, reach: two ? 1.35 : 2.35, dist: 0, speed: 0, i: 0, x: two ? (k ? 2.85 : -2.85) : 0, y: 0, air: null, stars: 0, combo: 0, powers: [], health: HEARTS * 4, max: HEARTS * 4, jumpsSeen: motions[k]?.jumps || 0, spinsSeen: motions[k]?.spins || 0, throwsSeen: motions[k]?.throws || 0, tally: { jump: 0, duck: 0, pose: 0, shout: 0, quiet: 0, run: 0, fly: 0, spin: 0, chest: 0, toss: 0, first: 0 } }));
+  G.players = (two ? [0, 1] : [0]).map(k => ({ k, c: CAST.find(c => c.id === G.chosen[k]), hero: heroOf(G.chosen[k]), motion: motions[k], cx: two ? (k ? 2.85 : -2.85) : 0, reach: two ? 1.35 : 2.35, dist: 0, speed: 0, i: 0, x: two ? (k ? 2.85 : -2.85) : 0, y: 0, air: null, stars: 0, combo: 0, powers: [], health: HEARTS * 4, max: HEARTS * 4, jumpsSeen: motions[k]?.jumps || 0, spinsSeen: motions[k]?.spins || 0, throwsSeen: motions[k]?.throws || 0, tally: { jump: 0, duck: 0, pose: 0, shout: 0, quiet: 0, run: 0, fly: 0, spin: 0, chest: 0, toss: 0, first: 0, pop: 0, freeze: 0, animal: 0 } }));
   onStage(...G.players.map(p => p.hero));
   const make = { jump: 'log', duck: 'branch', shout: 'cloud', quiet: 'bear' }, sides = G.players.map(p => p.cx);
   G.events.forEach((e, i) => {
     if (e.type === 'dodge') { if (two) sides.forEach(cx => world.rock(e.d, e.free, cx, 0.72)); else world.rock(e.d, e.free); }
-    else e.obj = e.type === 'boss' ? world.boss(e.d, STAND, sides, two ? 1.4 : 2.3, two ? 0.72 : 1) : e.type === 'chest' ? world.chests(e.d, sides, two ? 1.35 : 2.2, two ? 0.72 : 1) : e.type === 'fly' ? world.sky2(e.d, e.len) : e.type === 'run' ? world.rainbow(e.d, e.len) : e.type === 'pose' ? world.gate(e.d, two) : e.type === 'wall' ? world.wall(e.d, sides, e.pose, two) : world[make[e.type]](e.type === 'quiet' ? e.d + e.len / 2 : e.d);
+    else e.obj = e.type === 'boss' ? world.boss(e.d, STAND, sides, two ? 1.4 : 2.3, two ? 0.72 : 1) : e.type === 'chest' ? world.chests(e.d, sides, two ? 1.35 : 2.2, two ? 0.72 : 1) : e.type === 'fly' ? world.sky2(e.d, e.len) : e.type === 'run' ? world.rainbow(e.d, e.len) : e.type === 'pose' ? world.gate(e.d, two) : e.type === 'wall' ? world.wall(e.d, sides, e.pose, two) : e.type === 'freeze' ? world.disco(e.d) : e.type === 'bubbles' ? world.bubbles(e.d, sides) : e.type === 'beam' || e.type === 'animal' ? world.stream(e.d, e.len, sides, e.type === 'beam') : e.type === 'team' ? world.gate(e.d, false) : world[make[e.type]](e.type === 'quiet' ? e.d + e.len / 2 : e.d);
     // a trail of stars after each challenge, swinging to one side so there is a reason to step across
     const from = e.d + e.len + 6, wide = two ? 1.25 : 2.1, s = [-1, 1, 0][(i + 1) % 3] * wide;
     for (const cx of sides) {
@@ -65,11 +66,12 @@ const LINES = {
   chest: ['Treasure! Pick a chest. Left, middle, or right? Then jump to open it!', 'Treasure chests! Choose one, then jump!'],
   boss: ['Oh no, it is Grumble! Your treasure powers are ready! Throw snowballs at him! When he throws, hide!'],
   wall: ['A wall is coming! Make the same shape as the hole!', 'Look at the hole in the wall! Can you make that shape?'],
+  freeze: ['Dance party! Dance, dance, dance! When the music stops, freeze!'], bubbles: ['Bubbles! Reach out and pop them with your hands!', 'Pop the bubbles! Up high and down low!'], beam: ['A tiny bridge! Arms out wide, and walk slowly.', 'Balance time! Hold your arms out!'], team: ['A giant gate! It only opens if you both do it together!'],
   shout: ['A grumpy cloud! Roar as loud as you can!', 'Blow the cloud away! Big roar!'], quiet: ['Shh. A sleeping bear. Tiptoe, and be very quiet.', 'Shh. Quiet as a mouse.'], good: ['Yes!', 'You did it!', 'Wow!', 'Super!', 'Great job!', 'Hooray!']
 };
-const WORDS = { jump: 'Jump!', duck: 'Duck!', left: 'Step left!', right: 'Step right!', spin: 'Spin to change!', throw: 'Throw!', hide: 'Hide!', chest: 'Pick, then jump!', run: 'Run!', fly: 'Flap to fly!', shout: 'Roar!', quiet: 'Shh…' };
+const WORDS = { jump: 'Jump!', duck: 'Duck!', left: 'Step left!', right: 'Step right!', spin: 'Spin to change!', throw: 'Throw!', hide: 'Hide!', chest: 'Pick, then jump!', run: 'Run!', fly: 'Flap to fly!', dance: 'Dance!', freeze: 'Freeze!', bubbles: 'Pop them!', beam: 'Arms out!', elephant: 'Stomp!', frog: 'Hop!', penguin: 'Waddle!', shout: 'Roar!', quiet: 'Shh…' };
 function cue(p, move) {
-  if (p.cue === move) return; p.cue = move; const box = $('cue' + p.k); if (move) box.classList.toggle('aside', G.events?.[p.i]?.type === 'wall' && !!POSES[move]); box.hidden = !move; box.classList.remove('good'); if (!move) return;
+  if (p.cue === move) return; p.cue = move; const box = $('cue' + p.k); if (move) box.classList.toggle('aside', (['wall', 'team'].includes(G.events?.[p.i]?.type) && !!POSES[move]) || ['dance', 'freeze', 'bubbles'].includes(move)); box.hidden = !move; box.classList.remove('good'); if (!move) return;
   box.querySelector('.word').textContent = WORDS[move] || POSES[move].word; box.querySelector('.meter').hidden = ['jump', 'duck', 'left', 'right', 'spin', 'chest', 'throw', 'hide'].includes(move); fill(p, 0, move === 'quiet' ? '#3f7bff' : move === 'shout' ? '' : '#37b95a');
 }
 function fill(p, v, color) { const f = $('cue' + p.k).querySelector('.meter i'); f.style.width = clamp(v) * 100 + '%'; if (color !== undefined) f.style.background = color; }
@@ -78,9 +80,9 @@ function addStar(p, n = 1) { p.stars += n; $('count' + p.k).textContent = p.star
 function win(e, s, p, big) {
   if (s.done) return; s.done = true; s.doneAt = G.t; setTimeout(() => cue(p, null), 700);
   if (s.helped) { sound.play('good'); return; }
-  const team = ['shout', 'quiet', 'boss'].includes(e.type), first = G.two && !team && e.type !== 'chest' && e.first === undefined; if (first) { e.first = p.k; p.tally.first++; }
+  const team = ['shout', 'quiet', 'boss', 'freeze', 'team'].includes(e.type), first = G.two && !team && e.type !== 'chest' && e.first === undefined; if (first) { e.first = p.k; p.tally.first++; }
   if (e.type === 'chest') { $('cue' + p.k).classList.add('good'); return; } // the treasure is the reward
-  addStar(p, first ? 5 : 3); if (['pose', 'shout', 'quiet'].includes(e.type)) p.tally[e.type]++; if (e.type === 'wall') p.tally.pose++;
+  addStar(p, first ? 5 : 3); if (['pose', 'shout', 'quiet'].includes(e.type)) p.tally[e.type]++; if (e.type === 'wall' || e.type === 'team') p.tally.pose++; if (e.type === 'animal') p.tally.animal++;
   $('cue' + p.k).classList.add('good'); const g = pickOne(LINES.good), msg = first ? 'First!' : team && G.two ? 'Good team!' : g; banner(p.k, msg); sound.play(big ? 'open' : 'good'); world.burst(p.x, 2.4, G.dist - p.dist - 1, big ? 70 : 36, big ? 1.2 : 0.8);
   if (G.two ? first || (team && !p.k) : big || Math.random() < 0.4) sound.say(first ? `${p.c.name} is first!` : msg);
 }
@@ -92,7 +94,8 @@ function inputs(p) {
   const m = p.motion, K = keysOf(p), live = G.camera && m?.seen && m.base, i = { lane: live ? m.lane : 0, duck: live && m.ducking, run: live ? m.run : 0, flap: live ? m.flap : 0, jump: live && m.jumps !== p.jumpsSeen };
   i.toss = live && m.throws !== p.throwsSeen; if (m) { p.jumpsSeen = m.jumps; p.throwsSeen = m.throws; } if (keys['tap' + K.toss]) { i.toss = true; keys['tap' + K.toss] = false; }
   if (keys[K.left]) i.lane = -1; if (keys[K.right]) i.lane = 1; if (keys[K.duck]) i.duck = true; if (keys[K.run]) i.run = 1; if (keys[K.fly]) i.flap = 1;
-  if (keys['tap' + K.up]) { i.jump = true; keys['tap' + K.up] = false; } i.pose = n => keys[K.pose] || (live && m.matches(n)); return i;
+  if (keys['tap' + K.up]) { i.jump = true; keys['tap' + K.up] = false; } i.pose = n => keys[K.pose] || (live && m.matches(n));
+  i.moving = Math.max(live ? m.moving : 0, keys[K.run] ? 1.2 : 0); i.sway = Math.max(live ? m.sway : 0, keys[K.run] ? 1.5 : 0); i.stomp = Math.max(live ? m.stomp : 0, keys[K.run] ? 2 : 0); i.armsOut = keys[K.pose] || (live && m.armsOut); i.hands = live ? m.hands : []; return i;
 }
 // A full turn on the spot changes you into the next free character.
 function change(p) {
@@ -157,6 +160,29 @@ function disarm(p) { if (p.bubble) { world.scene.remove(p.bubble); p.bubble = nu
 function prizes(dt) { G.prizes = (G.prizes || []).filter(z => { z.t += dt; const k = Math.min(1, z.t * 2.5), end = z.t > 2.3 || G.state === 'title'; z.m.position.set(z.p.x, 2.2 + k * 1.75 + z.p.y, G.dist - z.p.dist); z.m.rotation.y = z.t * 2.6; z.m.scale.setScalar(Math.max(0.01, k * Math.min(1, (2.3 - z.t) * 4) * (G.two ? 0.75 : 0.9))); if (end) world.scene.remove(z.m); return !end; }); }
 function spun(p) { const m = p.motion, k = 'tap' + keysOf(p).spin, yes = (m && m.spins !== p.spinsSeen) || keys[k]; if (m) p.spinsSeen = m.spins; keys[k] = false; return yes; }
 function hop(p, speed, len = 0.8) { if (p.air) return; p.air = { t: 0, len, speed }; p.tally.jump++; sound.play('jump'); }
+// ---------- things that need everybody at once: the dance floor and the giant gate
+function gathered(dt) {
+  const e = G.events[Math.min(...G.players.map(p => p.i))]; if (!e || (e.type !== 'freeze' && e.type !== 'team') || e.done) return;
+  if (!G.players.every(p => G.events[p.i] === e && e.d - p.dist < (e.type === 'freeze' ? 0.3 : 6))) return;
+  if (e.type === 'team') {
+    const ok = G.players.map(p => !!inputsNow[p.k]?.pose(e.pose)), all = ok.every(Boolean); e.wait = (e.wait || 0) + dt; e.hold = clamp((e.hold || 0) + (all ? dt / 1.1 : -dt / 2.5)); e.ok = ok; G.players.forEach(p => fill(p, all ? 0.3 + e.hold * 0.7 : ok[p.k] ? 0.3 : 0));
+    if (all && Math.floor(e.hold * 4) !== e.tick) { e.tick = Math.floor(e.hold * 4); sound.play('star', e.tick); } if (e.wait > 7 && !e.again) { e.again = true; sound.say('Both together! ' + POSES[e.pose].say); }
+    if (e.hold >= 1 || e.wait > 18) { e.done = true; e.helped = e.hold < 1; e.obj.userData.open[0] = true; }
+    return;
+  }
+  // dance, freeze, dance, freeze
+  if (e.saying && (e.t || 0) <= 0 && (e.waited = (e.waited || 0) + dt) < 4) { G.music = 1; e.obj.userData.on = 1; e.dancing = true; return; }
+  const T = [5, 8, 12, 15.5]; e.t = (e.t || 0) + dt; const part = T.findIndex(q => e.t < q); if (part < 0) { e.done = true; return; }
+  const ice = part % 2 === 1; if (part !== e.part) { e.part = part; G.players.forEach(p => { p.froze = true; p.wobble = 0; cue(p, ice ? 'freeze' : 'dance'); }); if (ice) { sound.play('freeze'); sound.say('Freeze!'); } else if (part) sound.say('Dance!'); }
+  e.dancing = !ice; e.obj.userData.on = ice ? 0 : 1; const start = part ? T[part - 1] : 0, into = e.t - start, k = into / (T[part] - start);
+  for (const p of G.players) {
+    const go = inputsNow[p.k]?.moving || 0; if (!ice) { p.groove = clamp(go * 1.4); p.danced = (p.danced || 0) + p.groove * dt; if (p.danced > 1.3) { p.danced = 0; addStar(p); sound.play('star', p.combo++); world.burst(p.x, 2.6, G.dist - p.dist, 8, 0.6); } fill(p, p.groove, '#37b95a'); }
+    else { fill(p, 1 - k, '#3f9bff'); if (into > 0.9 && go > 0.5) { p.wobble += dt; if (p.wobble > 0.25 && p.froze) { p.froze = false; banner(p.k, 'Wobble!'); } } if (into + dt >= T[part] - start && p.froze) { p.tally.freeze++; addStar(p, 3); banner(p.k, 'Ice cool!'); sound.play('good'); } }
+  }
+}
+const inputsNow = [];
+const REACH = [[-1.5, 2.9], [1.5, 2.9], [-1.95, 1.7], [1.95, 1.7], [0, 3.75], [-1.5, 0.95], [1.5, 0.95], [-0.8, 3.5], [0.8, 3.5]];
+
 function next(p, e, s) { s.over = true; p.i++; if (p.cue && !s.done) cue(p, null); }
 
 // ---------- roaring and tiptoeing are done together: there is one microphone, so nobody can own the noise
@@ -178,7 +204,7 @@ function together(dt) {
 
 // ---------- one step for one player
 function stepPlayer(p, dt, away) {
-  const I = inputs(p), e = G.events[p.i], other = G.players[1 - p.k], lead = G.two ? p.dist - other.dist : 0, o = { face: Math.PI, live: G.camera ? p.motion.arms : null };
+  const I = inputsNow[p.k] = inputs(p), e = G.events[p.i], other = G.players[1 - p.k], lead = G.two ? p.dist - other.dist : 0, o = { face: Math.PI, live: G.camera ? p.motion.arms : null };
   if (away) { p.speed *= 0.85; p.hero.update(dt, G.t, { speed: 0, wave: true, face: 0 }); return; }
   if (spun(p)) change(p);
   const was = G.events[p.i - 1]; if (was?.hint && !p.cue && e && e.d - p.dist < 44 && e.d - p.dist > 24 && !was.s[p.k].hinted) { was.s[p.k].hinted = true; cue(p, 'spin'); if (!was.told2) { was.told2 = true; sound.say('Spin around to change into someone new!'); } }
@@ -221,6 +247,41 @@ function stepPlayer(p, dt, away) {
       stopAt(5.2); if (gap < 9 || s.told) { tell(e.pose, POSES[e.pose].say); if (!s.done) { o.face = 0; o.pose = e.pose; I.lane = 0; G.shot = 'face'; } }
       if (!s.done && gap < 7) { const ok = I.pose(e.pose); s.hold = clamp((s.hold || 0) + (ok ? dt / 1.1 : -dt / 2)); fill(p, s.hold); if (ok && Math.floor(s.hold * 4) !== s.tick) { s.tick = Math.floor(s.hold * 4); sound.play('star', s.tick); } again(6, 'Copy me! ' + POSES[e.pose].say); if (s.hold >= 1 || s.wait > (rival ? 8 : 16)) { s.helped = s.hold < 1; e.obj.userData.open[p.k] = true; win(e, s, p, true); } }
       if (s.done && G.t - s.doneAt < 0.8) speed = 0; if (gap < -1) next(p, e, s);
+    } else if (e.type === 'freeze') {
+      if (gap < 13) tell('dance', LINES.freeze[0]); if (gap < 3) { I.lane = 0; G.shot = e.done ? G.shot : 'face'; }
+      if (!e.done) speed = Math.min(speed, Math.max(0, gap * 1.7)); G.hush = G.hush || gap < 0.6 && !e.done;
+      if (gap < 1.2 && !e.done) { o.face = 0; o.groove = e.dancing ? Math.max(0.35, p.groove || 0) : 0; if (!e.dancing) { G.music = 0; I.jump = false; o.live = p.froze ? null : o.live; if (p.froze) o.pose = 'star'; } else sound.tempo = 1.25; }
+      if (e.done && !s.done) win(e, s, p, true); if (gap < -1) next(p, e, s);
+    } else if (e.type === 'team') {
+      stopAt(5.2); if (gap < 9 || s.told) { tell(e.pose, LINES.team[0] + ' ' + POSES[e.pose].say); if (!e.done) { o.face = 0; o.pose = e.ok?.[p.k] || gap > 6 || G.t % 4 < 2 ? e.pose : undefined; I.lane = 0; G.shot = 'face'; } }
+      if (e.done && !s.done) { s.helped = e.helped; win(e, s, p, true); } if (s.done && G.t - s.doneAt < 0.9) { speed = 0; o.cheer = true; } if (gap < -1) next(p, e, s);
+    } else if (e.type === 'bubbles') {
+      if (gap < 14) tell('bubbles', pickOne(LINES.bubbles)); stopAt(3.6);
+      if (!s.done && gap < 5) {
+        const u = e.obj.userData, set = u.sets[p.k], small = G.two ? 0.78 : 1, spot = p.cx, need = 7; G.shot = 'pop'; I.lane = 0; s.popped ??= 0; s.order ??= shuffle([...REACH.keys()]); s.n ??= 0;
+        for (const b of set) if (!b.on && b.k < 0.05 && s.n < need && G.t > (b.next || 0)) { const [x, y] = REACH[s.order[s.n++ % REACH.length]]; Object.assign(b, { on: true, x: x * small, y, born: G.t }); }
+        const pop = b => { b.on = false; b.next = G.t + 0.5; s.popped++; p.tally.pop++; addStar(p); sound.play('pop'); sound.play('star', s.popped); world.burst(p.x + b.x, b.y, G.dist - p.dist - 0.5, 14, 0.55); };
+        I.hands.forEach((h, i) => { const x = h.x * 1.5 * small, y = 1.5 + h.y * 1.5, m = u.hands[p.k][i]; m.visible = h.ok; m.position.set(spot + x, y, 3.1); m.rotation.z = G.t * 4; if (h.ok) for (const b of set) if (b.on && G.t - b.born > 0.35 && Math.hypot(x - b.x, y - b.y) < 0.72) pop(b); });
+        const key = I.jump ? 1 : I.duck && !s.low ? -1 : 0, K = keysOf(p), side = keys[K.left] ? -1 : keys[K.right] ? 1 : 0; if ((key || (side && side !== s.was)) && G.t - (s.keyed || 0) > 0.12) { const hit = set.filter(b => b.on && G.t - b.born > 0.2 && (key > 0 ? b.y > 2.4 : key < 0 ? b.y < 1.4 : b.x * side > 0))[0]; if (hit && !(G.camera && !keys[K.left] && !keys[K.right] && !keys[K.duck])) { pop(hit); s.keyed = G.t; } } s.was = side; s.low = I.duck;
+        fill(p, s.popped / need); again(9, 'Stretch! Touch a bubble with your hand!');
+        if (s.popped >= need || s.wait > (rival ? 12 : 24)) { s.helped = s.popped < 3; set.forEach(b => b.on = false); u.hands[p.k].forEach(m => m.visible = false); win(e, s, p, true); }
+      }
+      if (s.done && G.t - s.doneAt < 0.7) speed = 0; if (gap < -1) next(p, e, s);
+    } else if (e.type === 'beam') {
+      if (gap < 14) tell('beam', pickOne(LINES.beam)); if (gap < 2.5) I.lane = 0;
+      if (gap < 0.4 && -gap < e.len) {
+        height = 0.52; I.jump = false; s.steady = clamp((s.steady ?? 0.5) + (I.armsOut ? dt * 2 : -dt * 1.2)); speed = 0.9 + s.steady * 2.6; o.lean = undefined; p.tip = Math.sin(G.t * 5) * (1 - s.steady) * 1.6; if (I.armsOut) o.pose = 'airplane'; else { s.low = (s.low || 0) + dt; } o.tiptoe = !I.armsOut; fill(p, -gap / e.len, s.steady > 0.5 ? '#37b95a' : '#ffb01f');
+        if (s.low > 4 && !e.again) { e.again = true; sound.say('Arms out wide, like an airplane!'); } s.out = (s.out || 0) + (I.armsOut ? dt : 0);
+      } else p.tip = 0;
+      if (-gap > e.len) { s.helped = !(s.out > 1); win(e, s, p, true); next(p, e, s); }
+    } else if (e.type === 'animal') {
+      const A = e.animal; if (gap < 14) tell(A, ANIMALS[A]); if (gap < 2.5) I.lane = 0;
+      if (gap < 0.4 && -gap < e.len) {
+        height = 0.52; s.push = Math.max(0, (s.push || 0) - dt * 0.8); let go = 0; if (A === 'frog') { if (I.jump) { s.push = 1.1; s.good = (s.good || 0) + 1; hop(p, null, 0.6); I.jump = false; } go = s.push; } else { I.jump = false; go = clamp(A === 'elephant' ? (Math.max(I.stomp, I.moving * 0.8) - 0.35) / 1.1 : (I.sway - 0.25) / 0.9); s.good = (s.good || 0) + go * dt; }
+        s.go = (s.go || 0) + (go - (s.go || 0)) * (1 - Math.exp(-dt * 4)); speed = 1.1 + s.go * 3.6; fill(p, -gap / e.len, go > 0.15 ? '#37b95a' : '#ffb01f'); s.slow = go > 0.15 ? 0 : (s.slow || 0) + dt; if (s.slow > 4.5 && !e.again) { e.again = true; sound.say(ANIMALS[A]); }
+        const beat = A === 'elephant' ? 5 : 6.5; if (A !== 'frog') { p.tip = Math.sin(G.t * beat) * (A === 'penguin' ? 1.5 : 0.7) * clamp(0.3 + s.go); if (A === 'elephant' && s.go > 0.2 && Math.sin(G.t * beat * 2) > 0.95 && G.t - (s.boom || 0) > 0.4) { s.boom = G.t; sound.play('stomp'); p.hero.squash = 0.6; } }
+      } else p.tip = 0;
+      if (-gap > e.len) { s.helped = !(s.good > 0.8); win(e, s, p, true); next(p, e, s); }
     } else if (e.type === 'wall') {
       // the wall slides up to the player, waits politely, and passes when the shape is right
       const u = e.obj.userData, stop = 3.9; if (!s.done) speed = Math.min(speed, Math.max(0, (gap - 6) * 1.7)); I.lane = 0; if (!s.done && gap < 13) I.jump = false;
@@ -263,13 +324,13 @@ function stepPlayer(p, dt, away) {
   for (const g of [...world.things]) { const s = g.userData.star; if (!s || Math.abs(s.x - p.cx) > 2.8) continue; const q = g.userData.d - p.dist;
     if (q < 0.7 && q > -0.8 && Math.abs(s.x - p.x) < (G.two ? 0.95 : 1.25) && Math.abs(s.y - 1.1 - p.y) < (s.y > 1.5 ? 1.3 : 2.4)) { world.remove(g); addStar(p); sound.play('star', p.combo++); world.burst(s.x, s.y + 0.3, G.dist - p.dist, 5, 0.5); } else if (q < -0.8 && q > -1.4) p.combo = 0; }
   p.giant = Math.max(0, (p.giant || 0) - dt); p.size = (p.size || 1) + ((p.giant ? (e?.fight ? 1.18 : G.two ? 1.35 : 1.55) : 1) - (p.size || 1)) * (1 - Math.exp(-dt * 6)); p.hero.root.scale.setScalar(p.size);
-  p.hero.update(dt, G.t, { ...o, speed: p.speed, air: !!p.air, duck, lean: (p.x - wasX) / dt * 0.12 });
+  p.hero.update(dt, G.t, { ...o, speed: p.speed, air: !!p.air, duck, lean: (p.x - wasX) / dt * 0.12 + (p.tip || 0) });
 }
 function play(dt) {
   const P = G.players, helping = Object.values(keys).some(Boolean), lost = G.camera && !helping && P.some(p => !p.motion.seen);
   G.lostFor = lost ? G.lostFor + dt : 0; const away = G.lostFor > (G.two ? 1.8 : 1.2);
   if (away !== G.away) { G.away = away; $('me').classList.toggle('lost', away); if (!away) P.forEach(p => banner(p.k, '', true)); else { const who = P.filter(p => !p.motion.seen); who.forEach(p => banner(p.k, 'Where are you?', true)); sound.say(G.two ? 'I need to see both of you! Come back!' : 'Where did you go? Come back so I can see you!'); } }
-  G.shot = 'run'; G.music = 1; if (!away) { together(dt); const e = G.events[P[0].i]; if (e?.type === 'boss') fight(e, dt); shots(dt); } P.forEach(p => stepPlayer(p, dt, away));
+  G.shot = 'run'; G.music = 1; G.hush = false; if (!away) { together(dt); gathered(dt); const e = G.events[P[0].i]; if (e?.type === 'boss') fight(e, dt); shots(dt); } P.forEach(p => stepPlayer(p, dt, away));
   if (!away) { const mean = P.reduce((q, p) => q + p.dist, 0) / P.length; G.dist = G.two ? G.dist + (mean - G.dist) * (1 - Math.exp(-dt * 8)) : mean; }
   G.speed = P.reduce((q, p) => q + p.speed, 0) / P.length; P.forEach(p => {
     const z = G.dist - p.dist; p.hero.root.position.set(p.x, p.y, z); if (p.bubble) { p.bubble.position.set(p.x, p.y + 1.35 * p.size, z); p.bubble.scale.setScalar(1.7 * p.size * (1 + Math.sin(G.t * 4) * 0.025)); }
@@ -280,7 +341,7 @@ function play(dt) {
   if (!G.said.party && G.length - G.dist < 26) { G.said.party = true; sound.say('Look! The party!'); }
   sound.setMusic(G.music * 0.55); sound.tempo = 1 + clamp((G.speed - 5) / 9) * 0.35; sound.zone = world.land(G.dist);
   const q = G.events[Math.min(...P.map(p => p.i))]; G.canLearn = !sound.speaking && G.music === 0 && !q?.saying && q?.type === 'quiet' && !voice.noisy;
-  $('ear').hidden = !(voice.on && G.music === 0); $('earFill').style.width = clamp(voice.level / voice.shoutAt) * 100 + '%';
+  $('ear').hidden = !(voice.on && G.music === 0 && !G.hush); $('earFill').style.width = clamp(voice.level / voice.shoutAt) * 100 + '%';
   P.forEach(p => { $('wayPip' + p.k).style.bottom = clamp(p.dist / (G.length - 7)) * 100 + '%'; }); $('wayFill').style.height = clamp(G.dist / G.length) * 100 + '%';
   if (P.every(p => p.dist >= G.length - 7.05)) arrive();
 }
@@ -291,11 +352,11 @@ function arrive() {
   G.guests = shuffle(heroes.filter(h => !P.some(p => p.hero === h))).slice(0, 2); onStage(...P.map(p => p.hero), ...G.guests);
   if (G.two) {
     const [a, b] = P, tie = a.stars === b.stars, w = a.stars > b.stars ? a : b; P.forEach(p => p.hero.crown.visible = tie || p === w);
-    $('endHead').textContent = tie ? "It's a tie! You both win!" : `${w.c.name} wins!`; $('tally').replaceChildren(...P.map(p => { const d = document.createElement('div'), im = new Image(), t = document.createElement('div'); d.className = 'side'; im.src = G.faces[CAST.indexOf(p.c)]; im.alt = p.c.name; t.append(...tally([['stars', p.stars], ['firsts', p.tally.first], ['jumps', p.tally.jump], ['seconds running', Math.round(p.tally.run)], ['seconds flying', Math.round(p.tally.fly)], ['treasures', p.tally.chest], ['throws', p.tally.toss]])); d.append(im, t); return d; }));
+    $('endHead').textContent = tie ? "It's a tie! You both win!" : `${w.c.name} wins!`; $('tally').replaceChildren(...P.map(p => { const d = document.createElement('div'), im = new Image(), t = document.createElement('div'); d.className = 'side'; im.src = G.faces[CAST.indexOf(p.c)]; im.alt = p.c.name; t.append(...tally([['stars', p.stars], ['firsts', p.tally.first], ['jumps', p.tally.jump], ['seconds running', Math.round(p.tally.run)], ['seconds flying', Math.round(p.tally.fly)], ['bubbles popped', p.tally.pop], ['freezes', p.tally.freeze], ['treasures', p.tally.chest], ['throws', p.tally.toss]])); d.append(im, t); return d; }));
     sound.say((tie ? `It's a tie! You both got ${a.stars} stars!` : `${w.c.name} wins with ${w.stars} stars! Well played, ${(w === a ? b : a).c.name}!`) + ' Dance party!');
   } else {
     const p = P[0], T = p.tally; $('endHead').textContent = 'You made it to the party!'; p.hero.crown.visible = true;
-    $('tally').replaceChildren(...tally([['stars', p.stars], ['jumps', T.jump], ['ducks', T.duck], ['seconds running', Math.round(T.run)], ['seconds flying', Math.round(T.fly)], ['poses', T.pose], ['big roars', T.shout], ['quiet tiptoes', T.quiet], ['magic changes', T.spin], ['treasures', T.chest], ['throws', T.toss]])); sound.say(`You made it! You got ${p.stars} stars! Dance party! Dance with ${p.c.name}!`);
+    $('tally').replaceChildren(...tally([['stars', p.stars], ['jumps', T.jump], ['ducks', T.duck], ['seconds running', Math.round(T.run)], ['seconds flying', Math.round(T.fly)], ['poses', T.pose], ['bubbles popped', T.pop], ['freezes', T.freeze], ['animal walks', T.animal], ['big roars', T.shout], ['quiet tiptoes', T.quiet], ['magic changes', T.spin], ['treasures', T.chest], ['throws', T.toss]])); sound.say(`You made it! You got ${p.stars} stars! Dance party! Dance with ${p.c.name}!`);
   }
   setTimeout(() => { if (G.state === 'end') $('end').hidden = false; }, 2600);
 }
@@ -385,7 +446,7 @@ function step(dt) {
   if (G.state === 'title') { const h = heroOf(G.chosen[0]); h.root.position.set(0, 0, 0); h.update(dt, G.t, { speed: 0, face: -0.35, wave: true }); }
   if (G.state === 'pick' || G.state === 'setup') { shot = 'pick'; (G.two ? [0, 1] : [0]).forEach(k => { const h = heroOf(G.chosen[k]); h.root.position.set(G.two ? (k ? 1.25 : -1.25) : 0, 0, 0); h.update(dt, G.t + k, { speed: 0, face: 0, cheer: h.cheerUntil > G.t, wave: G.choosing === k || !G.two }); }); }
   if (G.state === 'setup') setup(dt);
-  if (G.state === 'play') { play(dt); shot = G.two ? (G.shot === 'face' ? 'face2' : G.shot === 'boss' ? 'boss2' : 'run2') : G.shot; } else if (G.state === 'end') { party(dt); shot = 'party'; }
+  if (G.state === 'play') { play(dt); shot = G.two ? (G.shot === 'face' ? 'face2' : G.shot === 'pop' ? 'pop2' : G.shot === 'boss' ? 'boss2' : 'run2') : G.shot; } else if (G.state === 'end') { party(dt); shot = 'party'; }
   if (G.state === 'paused') { G.players.forEach(p => p.hero.update(dt, G.t, { speed: 0, face: 0, wave: true })); shot = G.two ? 'face2' : 'face'; }
   if (!G.two && G.players[0] && G.state !== 'pick') { x = G.players[0].hero.root.position.x; y = G.players[0].hero.root.position.y; }
   if (G.state !== 'paused') prizes(dt);
