@@ -6,7 +6,7 @@ const PI = Math.PI, CH = 40, V = THREE.Vector3;
 const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const LANDS = [
   { name: 'Blossom Valley', top: 0x2f9bea, low: 0xffe3bd, g1: 0x86d94f, g2: 0x55bb4c, road: [0xf6cf8d, 0xeebc72], edge: 0xffffff, hill: 0x62b5a0, sun: 0xfff1d0, sunI: 2.9, sky: 0xcfe9ff, gnd: 0x86b04c, hemi: 1.5, log: 0x9a5a34, logEnd: 0xf0c48a, star: 0 },
-  { name: 'Glowing Woods', top: 0x2a1c6b, low: 0xf0739a, g1: 0x22a596, g2: 0x167c90, road: [0xb79be8, 0xa184da], edge: 0x7df0d8, hill: 0x6b3f9c, sun: 0xffb7a8, sunI: 2.0, sky: 0x9f8cff, gnd: 0x1c6b75, hemi: 1.7, log: 0xe07ac8, logEnd: 0x8ff5dc, star: 1 },
+  { name: 'Glowing Woods', top: 0x5a4aa8, low: 0xf7a8bd, g1: 0x5cc4b4, g2: 0x45a5b0, road: [0xcdb8f0, 0xbaa3e6], edge: 0xa8f2e2, hill: 0x8f6cba, sun: 0xffd0c0, sunI: 2.3, sky: 0xc9bdff, gnd: 0x5a9aa0, hemi: 1.75, log: 0xe07ac8, logEnd: 0x8ff5dc, star: 1 },
   { name: 'Snowy Peaks', top: 0x1f78c8, low: 0xffd9e0, g1: 0xf7fbff, g2: 0xc9e2f8, road: [0x8fd0f2, 0x77c0ea], edge: 0xff8fae, hill: 0x8fb4dd, sun: 0xffe9d2, sunI: 2.5, sky: 0xd8ecff, gnd: 0xa9c8e8, hemi: 1.4, log: 0xffffff, logEnd: 0xbfe4fb, star: 0.12 },
   { name: 'Sunny Beach', top: 0x1a9be6, low: 0xfff2d6, g1: 0xffe6ae, g2: 0xf7d190, road: [0xdca873, 0xcb9360], edge: 0xffffff, hill: 0x4fb0a4, sun: 0xfff3cf, sunI: 2.8, sky: 0xd4f0ff, gnd: 0xe0bf85, hemi: 1.45, log: 0xd0a880, logEnd: 0xf3dcb4, star: 0 },
   { name: 'Wild Jungle', top: 0x2f9fb0, low: 0xf4f7bd, g1: 0x5fbf3f, g2: 0x349545, road: [0xc6c0a4, 0xaea78c], edge: 0x9cbf66, hill: 0x2f7d56, sun: 0xfff2b0, sunI: 2.7, sky: 0xd6ffd4, gnd: 0x3f7a35, hemi: 1.5, log: 0x8d6840, logEnd: 0xd8b47a, star: 0 },
@@ -29,7 +29,7 @@ export class World {
     this.cam = new THREE.PerspectiveCamera(52, 1, 0.1, 400); this.camPos = new V(0, 4, 8); this.camAt = new V(0, 1.5, -5);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4); s.add(this.hemi);
     const L = this.sun = new THREE.DirectionalLight(0xffffff, 2.5); L.position.set(-9, 16, 9); L.castShadow = true; L.shadow.mapSize.set(1536, 1536);
-    Object.assign(L.shadow.camera, { left: -15, right: 15, top: 20, bottom: -14, near: 1, far: 50 }); L.shadow.normalBias = 0.05; L.shadow.radius = 3; s.add(L, L.target); L.target.position.set(0, 0, -5);
+    Object.assign(L.shadow.camera, { left: -15, right: 15, top: 20, bottom: -14, near: 1, far: 50 }); L.shadow.normalBias = 0.05; L.shadow.radius = 7; L.shadow.intensity = 0.5; s.add(L, L.target); L.target.position.set(0, 0, -5);
     this.sky(); this.shiny(); this.track = new THREE.Group(); s.add(this.track); this.confetti(); this.time = 0;
     addEventListener('resize', () => this.size()); this.size();
   }
@@ -41,7 +41,7 @@ export class World {
       fragmentShader: `varying vec3 p; uniform vec3 top,low,sun; uniform float star,t; uniform sampler2D mist;
         float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
         void main(){vec3 d=normalize(p); float y=clamp((d.y+.12)/.62,0.,1.); vec3 c=mix(low,top,pow(y,.75));
-        float s=dot(d,normalize(vec3(-.28,.16,-1.))); c+=sun*(smoothstep(.9945,.9965,s)*.55+pow(max(s,0.),40.)*.28);
+        float s=dot(d,normalize(vec3(-.28,.16,-1.))); c+=sun*(smoothstep(.989,.9985,s)*.42+pow(max(s,0.),26.)*.26);
         vec2 q=vec2(atan(d.x,-d.z)*26.,d.y*30.); vec2 i=floor(q); vec2 f=fract(q)-.5; float r=h(i);
         c+=star*step(.82,r)*smoothstep(.13*r,.0,length(f+vec2(r-.9,.3-r*.4)))*(.6+.4*sin(t*2.+r*60.))*smoothstep(.0,.3,d.y);
         vec2 m=d.xz/(max(d.y,.0)+.22); float w=texture2D(mist,m*.11+vec2(t*.0012,0.)).a*.65+texture2D(mist,m*.29-vec2(t*.002,.3)).a*.35;
@@ -207,6 +207,34 @@ export class World {
     const walls = sides.map(cx => { const w = new THREE.Group(), q = new THREE.Group(), rim = new THREE.Mesh(plane, bendy(new THREE.MeshBasicMaterial({ map: art.rim, transparent: true, depthWrite: false, fog: false }))); q.position.x = cx; q.add(w); w.position.y = 0; for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(plane, i ? side : face); m.position.set(0, H / 2, -i * 0.11); m.castShadow = !i; m.receiveShadow = !i; w.add(m); } rim.position.set(0, H / 2, 0.04); w.add(rim); g.add(q); return { q, w, rim }; });
     u.tick = (dt, t) => walls.forEach((v, i) => { v.q.position.z = u.z[i]; v.w.rotation.x = -u.fall[i] * 1.52; const k = u.lit[i]; v.rim.material.color.setRGB(2.2 - k * 2, 1.7, 0.3 + k * 0.2); v.rim.material.opacity = 0.9 + Math.sin(t * 6) * 0.1; v.q.visible = u.z[i] < 13; }); return this.add(d, g);
   }
+  // a dance floor under a mirror ball. u.on: 1 while the music plays, 0 when everyone must freeze
+  disco(d) {
+    const g = new THREE.Group(), u = g.userData, cs = [0xff4d8d, 0xffc21a, 0x3fd0ff, 0x7dff6a, 0xa56bff].map(C), n = 8, m = 5, im = new THREE.InstancedMesh(new RoundBox(1, 0.24, 1, 0.05), mat(0xffffff, { roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.12 }), n * m), o = new THREE.Object3D(), a = C(0); im.frustumCulled = false; im.receiveShadow = true;
+    for (let i = 0; i < n * m; i++) { o.position.set((i % n - (n - 1) / 2) * 1.0 * this.W, 0.14, Math.floor(i / n) * 1.0); o.scale.set(0.95 * this.W, 1, 0.95); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, cs[i % 5]); } g.add(im);
+    const orb = mesh(new THREE.IcosahedronGeometry(0.85, 2), mat(0xe8ecff, { roughness: 0.08, metalness: 0.7, flatShading: true }), 0, 5.4, 0.5), post = mat(0x3a2f6b, { roughness: 0.3, tex: 'metal', ts: 0.3, amt: 0.3, bump: 0.03 }); g.add(orb, mesh(cyl, post, 0, 6.35, 0.5, 0.04, 1.2, 0.04)); const top = mesh(cyl, post, 0, 6.95, 0.5, 0.13, 9.4 * this.W, 0.13); top.rotation.z = PI / 2; g.add(top, mesh(cyl, post, -4.7 * this.W, 3.5, 0.5, 0.16, 7, 0.16), mesh(cyl, post, 4.7 * this.W, 3.5, 0.5, 0.16, 7, 0.16));
+    const beams = [0, 1, 2, 3, 4, 5].map(i => { const b = mesh(new THREE.ConeGeometry(0.9, 6, 14, 1, true).translate(0, -3, 0), bendy(new THREE.MeshBasicMaterial({ color: cs[i % 5], transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })), 0, 5.4, 0.5); b.castShadow = b.receiveShadow = false; g.add(b); return b; });
+    const ice = C(0x9fe4ff); u.on = 0; u.tick = (dt, t) => { orb.rotation.y += dt * 1.6 * u.on; beams.forEach((b, i) => { b.visible = u.on > 0.1; if (u.on) b.rotation.set(Math.sin(t * 1.3 + i) * 0.7, 0, Math.sin(t * 0.9 + i * 1.05) * 0.9); }); const beat = Math.floor(t * 3); if (u.beat !== beat || u.was !== u.on) { u.beat = beat; u.was = u.on; for (let i = 0; i < n * m; i++) im.setColorAt(i, u.on ? cs[Math.floor(rnd(i + beat * 7.7) * 5)] : a.copy(ice).offsetHSL(0, 0, (rnd(i) - 0.5) * 0.12)); im.instanceColor.needsUpdate = true; } };
+    return this.add(d, g);
+  }
+  // soap bubbles for each player to pop. u.sets[k] holds { x, y, r, life } in metres from the player's spot
+  bubbles(d, sides) {
+    const g = new THREE.Group(), u = g.userData, tint = [0x4fd0ff, 0xff86d0, 0xffd84a, 0x8cf07a], film = tint.map(c => mat(c, { transparent: true, opacity: 0.74, emissive: c, emissiveIntensity: 0.3, roughness: 0.05, depthWrite: false })), glint = mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), spark = mat(0xfff2a0, { emissive: 0xffd040, emissiveIntensity: 1.3 });
+    u.sets = sides.map((cx, k) => [0, 1, 2].map(i => { const b = new THREE.Group(), s = mesh(ball, film[(i + k) % 4], 0, 0, 0, 1); s.castShadow = s.receiveShadow = false; const q = mesh(ball, glint, -0.42, 0.45, 0.72, 0.16, 0.11, 0.06); q.castShadow = false; b.add(s, q); b.visible = false; g.add(b); return { m: b, x: 0, y: 0, k: 0, on: false, cx }; }));
+    u.hands = sides.map(() => [0, 1].map(() => { const h = mesh(starGeo, spark, 0, 0, 0, 0.6); h.castShadow = h.receiveShadow = false; h.visible = false; g.add(h); return h; }));
+    u.tick = (dt, t) => u.sets.forEach(set => set.forEach((b, i) => { b.k += ((b.on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * (b.on ? 5 : 30))); b.m.visible = b.k > 0.03; b.m.position.set(b.cx + b.x + Math.sin(t * 1.3 + i * 2) * 0.08, b.y + Math.sin(t * 1.9 + i) * 0.1, 3); b.m.scale.setScalar(Math.max(0.001, b.k * 0.58 * (1 + Math.sin(t * 5 + i) * 0.04))); })); return this.add(d, g);
+  }
+  // a stream across the road, with a thin beam or a wooden bridge for each player
+  stream(d, len, sides, beam) {
+    const g = new THREE.Group(), u = g.userData, W = this.W, n = this.land(d), stone = rocky([0xd9dde8, 0xab9bf8, 0xe4f2ff, 0xf0cb94, 0xa3b39a, 0xaaa2d4][n]), wood = planky([0xd99a5c, 0xc58cf0, 0xb98a68, 0xe8b87a, 0xb07c4a, 0xb9c6e6][n], { ts: 0.5 }), rope = woody(0xf3dcb0, { ts: 2 }); u.len = len;
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(8.6 * W, len, 8, Math.ceil(len / 1.5)).rotateX(-PI / 2).translate(0, 0.19, -len / 2), stream(this.skyU.t, [0x2fb4e6, 0x4a5cf0, 0x5cc8f0, 0x25c0d8, 0x2fae9a, 0x8a4cff][n])); w.receiveShadow = true; w.frustumCulled = false; g.add(w);
+    for (const z of [0.2, -len - 0.2]) for (let i = 0; i < 9; i++) g.add(mesh(ball, stone, (i - 4) * 1.05 * W, 0.16, z + rnd(i + z) * 0.3, 0.62 * W, 0.26 + rnd(i * 3 + z) * 0.12, 0.45));
+    for (const cx of sides) {
+      const wide = beam ? 0.75 : W > 1 ? 2.2 : 2.8, parts = Math.round(len / 2); for (let i = 0; i < parts; i++) g.add(mesh(new RoundBox(wide, 0.2, len / parts - 0.08, 0.06), wood, cx, 0.42, -(i + 0.5) * len / parts));
+      if (!beam) for (const s of [-1, 1]) for (let i = 0; i <= 4; i++) { const z = -i * len / 4; g.add(mesh(cyl, wood, cx + s * wide / 2, 0.9, z, 0.09, 1.1, 0.09)); if (i < 4) { const r = mesh(cyl, rope, cx + s * wide / 2, 1.3, z - len / 8, 0.045, len / 4, 0.045); r.rotation.x = PI / 2; g.add(r); } }
+    }
+    const fish = [0, 1, 2].map(i => { const f = group(mesh(ball, [0xff8a3c, 0xffd23e, 0xff6fb5][i], 0, 0, 0, 0.2, 0.17, 0.36), mesh(cone, [0xff8a3c, 0xffd23e, 0xff6fb5][i], 0, 0, 0.42, 0.18, 0.3, 0.06), mesh(ball, 0x2a1a2e, 0.15, 0.06, -0.2, 0.045), mesh(ball, 0x2a1a2e, -0.15, 0.06, -0.2, 0.045)); f.children[1].rotation.x = -PI / 2; g.add(f); return f; }); // jumping fish
+    u.tick = (dt, t) => fish.forEach((f, i) => { const c = (t * 0.45 + i * 0.37) % 1, k = c / 0.45, x = (sides.length > 1 ? [0, -4.9, 4.9] : [-2.6, 2.6, -3.2])[i]; f.visible = k < 1; f.position.set(x, 0.1 + Math.sin(k * PI) * 1.5, -len * (0.25 + i * 0.25) - k * 1.8 + 0.9); f.rotation.x = Math.cos(k * PI) * 1.1; }); return this.add(d, g);
+  }
   cloud(d) {
     const g = new THREE.Group(), b = new THREE.Group(), puffs = []; b.position.y = 2; g.add(b); const m = mat(0x868db6, { roughness: 1, tex: 'mist', ts: 0.28, amt: 0.3, bump: 0.25 }), m2 = mat(0xa2aad0, { roughness: 1, tex: 'mist', ts: 0.28, amt: 0.3, bump: 0.25 });
     [[0, 0.2, 0, 1.7], [-1.7, -0.2, 0, 1.25], [1.7, -0.2, 0, 1.25], [-0.9, 1.05, -0.2, 1.15], [0.95, 1.1, -0.2, 1.05], [-2.9, -0.5, 0, 0.8], [2.9, -0.5, 0, 0.8]].forEach((p, i) => { const o = mesh(ball, i % 2 ? m2 : m, p[0], p[1], p[2], p[3]); b.add(o); puffs.push([o, p]); });
@@ -301,13 +329,13 @@ export class World {
     for (const g of this.things) { const r = g.userData.d - dist; g.visible = r < 105 && r + (g.userData.len || 0) > -14; if (!g.visible) continue; g.userData.tick?.(dt, t); const s = g.userData.star; if (s) { s.m.rotation.y = t * 2.6 + g.userData.d; } }
     // sky and light blend from land to land
     const [l, n, k] = this.landAt(dist), A = LANDS[l], B = LANDS[n], mix = q => this.tmp.set(A[q]).lerp(this.tmp2.set(B[q]), k), num = q => lerp(A[q], B[q], k); this.tmp ??= C(0); this.tmp2 ??= C(0);
-    this.skyU.top.value.copy(mix('top')); this.skyU.low.value.copy(mix('low')); this.scene.fog.color.copy(this.tmp); this.skyU.sun.value.copy(mix('sun')); this.sun.color.copy(this.tmp); this.sun.intensity = num('sunI'); this.skyU.star.value = num('star'); this.skyU.t.value = t;
-    this.hemi.color.copy(mix('sky')); this.hemi.groundColor.copy(mix('gnd')); this.hemi.intensity = num('hemi');
+    this.skyU.top.value.copy(mix('top')); this.skyU.low.value.copy(mix('low')); this.scene.fog.color.copy(this.tmp); this.skyU.sun.value.copy(mix('sun')); this.sun.color.copy(this.tmp); this.sun.intensity = num('sunI') * 0.72; this.skyU.star.value = num('star'); this.skyU.t.value = t;
+    this.hemi.color.copy(mix('sky')); this.hemi.groundColor.copy(mix('gnd')); this.hemi.intensity = num('hemi') * 1.12;
     const deep = lerp(A.space || 0, B.space || 0, k); this.planets.visible = deep > 0.01; this.planets.position.y = (1 - deep) * -150; this.planets.children.forEach((q, i) => { if (i < 3) q.rotation.y = t * 0.05; }); this.clouds.forEach((q, i) => { q.visible = deep < 0.95; q.position.y = 34 + rnd(i * 5) * 40 + deep * 120; });
     this.haze.value.copy(this.scene.fog.color); this.hills.forEach((h, i) => { h.material.color.copy(mix('hill')).lerp(this.scene.fog.color, i ? 0.12 : 0.36); h.rotation.y = -Math.sin(dist * 0.017) * 0.12; }); this.clouds.forEach((c, i) => { c.position.x += dt * 0.6; if (c.position.x > 230) c.position.x = -230; }); this.cloudMat.color.copy(mix('low')).lerp(this.tmp2.set(0xffffff), 0.6);
     this.bits.forEach((b, i) => { if (b.life > 0) { b.life -= dt; b.v.y -= 9 * dt; b.v.multiplyScalar(1 - dt * 1.3); b.p.addScaledVector(b.v, dt); this.co.position.copy(b.p); this.co.rotation.set(t * 5 + b.r, t * 4 + i, b.r); this.co.scale.setScalar(clamp(b.life * 2)); } else this.co.scale.setScalar(0); this.co.updateMatrix(); this.conf.setMatrixAt(i, this.co.matrix); }); this.conf.instanceMatrix.needsUpdate = true;
     // camera
-    const tall = this.cam.aspect < 1 ? 1.5 : 1, g = 1 - Math.exp(-dt * 3.2), V2 = { run: [0, 4.3, 7.6, 0, 1.7, -7], face: [0, 2.3, 6.4, 0, 1.55, 0], wall: [2.7, 4.0, 8.4, 0.5, 2.0, -7], title: [-1.2, 1.9, 6.4, -1.75, 1.7, 0], party: [0, 3.3, 9.8, 0, 2.4, 0], boss: [0, 4.9, 9.2, 0, 2.7, -9], boss2: [0, 6.0, 11.6, 0, 2.0, -9], tiptoe: [-2.0, 3.0, 6.4, 1.4, 1.1, -5], pick: [0, 2.0, 7.6, 0, 0.75, 0], run2: [0, 5.4, 10.4, 0, 1.2, -7], face2: [0, 3.3, 9.4, 0, 1.4, 0] }[o.shot || 'run'];
+    const tall = this.cam.aspect < 1 ? 1.5 : 1, g = 1 - Math.exp(-dt * 3.2), V2 = { run: [0, 4.3, 7.6, 0, 1.7, -7], face: [0, 2.3, 6.4, 0, 1.55, 0], pop: [0, 3.0, 6.6, 0, 2.0, -3], pop2: [0, 4.0, 10.2, 0, 1.7, -4], wall: [2.7, 4.0, 8.4, 0.5, 2.0, -7], title: [-1.2, 1.9, 6.4, -1.75, 1.7, 0], party: [0, 3.3, 9.8, 0, 2.4, 0], boss: [0, 4.9, 9.2, 0, 2.7, -9], boss2: [0, 6.0, 11.6, 0, 2.0, -9], tiptoe: [-2.0, 3.0, 6.4, 1.4, 1.1, -5], pick: [0, 2.0, 7.6, 0, 0.75, 0], run2: [0, 5.4, 10.4, 0, 1.2, -7], face2: [0, 3.3, 9.4, 0, 1.4, 0] }[o.shot || 'run'];
     const hx = hero.x * (o.shot === 'title' ? 0 : 0.55); this.goal ??= new V(); this.goal.set(V2[0] * (tall > 1 ? 0 : 1) + hx, V2[1] + (o.up || 0) * 0.55, V2[2] * tall); o.cut ? this.camPos.copy(this.goal) : this.camPos.lerp(this.goal, g); this.goal.set(V2[3] * (tall > 1 ? 0 : 1) + hx, V2[4] + (o.up ? o.up * 0.5 : hero.y * 0.25), V2[5]); o.cut ? this.camAt.copy(this.goal) : this.camAt.lerp(this.goal, g);
     const f = 52 + (o.speed || 0) * 0.9; this.cam.fov += (f - this.cam.fov) * g; this.cam.updateProjectionMatrix(); this.cam.position.copy(this.camPos); this.cam.lookAt(this.camAt);
     this.dome.position.copy(this.camPos);
@@ -336,10 +364,10 @@ function earth() {
     Object.assign(s.uniforms, { uFine: fine, tA: { value: sheet[0] }, tB: { value: sheet[1] }, tC: { value: sheet[2] } });
     s.vertexShader = 'attribute vec4 kind; varying vec4 vKind; varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind=kind; vG=position.xz;');
     s.fragmentShader = 'varying vec4 vKind; varying vec2 vG; uniform sampler2D tA,tB,tC; uniform float uFine; float high; vec2 rise;\n' + s.fragmentShader.replace('void main() {', BUMP + 'void main() {').replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 g1=texture2D(tB,vG*.2),g2=texture2D(tB,vG.yx*.071+.3); vec2 gx=dFdx(vG)*.2,gy=dFdy(vG)*.2; float moss=vKind.y>0.?textureGrad(tA,vG*.17,gx,gy).a*.7+g2.r*.3:0., rock=vKind.w>0.?textureGrad(tA,vG*.1,gx*.5,gy*.5).b*.7+g2.g*.3:0., wide=texture2D(tC,vG*.016).a;
-      high=dot(vKind,vec4(g1.r*.65+g2.r*.35,moss,g1.g*.5+g2.g*.5,rock)); float k=dot(vKind,vec4(.6,.6,.2,.42));
+      vec4 g1=texture2D(tB,vG*.2,.8),g2=texture2D(tB,vG.yx*.071+.3); vec2 gx=dFdx(vG)*.34,gy=dFdy(vG)*.34; float moss=vKind.y>0.?textureGrad(tA,vG*.17,gx,gy).a*.7+g2.r*.3:0., rock=vKind.w>0.?textureGrad(tA,vG*.1,gx*.5,gy*.5).b*.7+g2.g*.3:0., wide=texture2D(tC,vG*.016).a;
+      high=dot(vKind,vec4(g1.r*.65+g2.r*.35,moss,g1.g*.5+g2.g*.5,rock)); float k=dot(vKind,vec4(.27,.3,.12,.22));
       rise=vec2(0.); if(uFine>.5&&dot(gx,gx)+dot(gy,gy)<.0006){vec4 ex=textureGrad(tB,vG*.2+gx,gx,gy)-g1,ey=textureGrad(tB,vG*.2+gy,gx,gy)-g1; rise=vec2(dot(vKind,vec4(ex.r,ex.r,ex.g,ex.g)),dot(vKind,vec4(ey.r,ey.r,ey.g,ey.g)));}
-      diffuseColor.rgb*=(1.+(high-.5)*2.*k)*(.84+wide*.34);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(normal,rise,dot(vKind,vec4(.1,.12,.2,.3)));');
+      diffuseColor.rgb*=(1.+(high-.5)*2.*k)*(.9+wide*.2);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(normal,rise,dot(vKind,vec4(.035,.05,.09,.13)));');
   }, 'earth');
 }
 // Clouds in the sky: lit from above, soft and mottled, tinted by the land.
@@ -360,6 +388,13 @@ function water(time, shore) {
       float off=vG.x-${shore.toFixed(2)}, edge=off-sin(uTime*.9+vG.y*.15)*.55-(high-.5)*2.2; diffuseColor.rgb=mix(vec3(.42,.92,.86),diffuseColor.rgb,smoothstep(0.,14.,off));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),max(smoothstep(1.3,.2,abs(edge-.5)),smoothstep(.78,.9,high)*.55));`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(normal,rise,.9);');
   }, 'sea' + shore.toFixed(2));
+}
+// Quick little ripples for a stream across the road.
+function stream(time, colour) {
+  return bendy(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.18, envMap: shine.env, envMapIntensity: 0.7 }), s => {
+    Object.assign(s.uniforms, { tC: { value: sheet[2] }, uTime: time }); s.vertexShader = 'varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG=position.xz;');
+    s.fragmentShader = 'varying vec2 vG; uniform sampler2D tC; uniform float uTime;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float w=texture2D(tC,vG*.09+vec2(uTime*.09,0.)).a*.6+texture2D(tC,vG*.17+vec2(uTime*.13,.4)).a*.4; diffuseColor.rgb*=.75+w*.6; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.72,.86,w)*.7);');
+  }, 'stream');
 }
 // A planet in the sky, with swirls of a second colour and a night side.
 function globe(c1, c2) {

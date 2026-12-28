@@ -59,6 +59,8 @@ export class Sound {
     if (name === 'bonk') { T(320, t, 0.16, 0.3, 'triangle', this.fx, 130); T(900, t, 0.06, 0.1); }
     if (name === 'splat') { H(t, 0.28, 0.4, 1200, this.fx, 0.7, 260); T(260, t + 0.02, 0.3, 0.22, 'sine', this.fx, 80); }
     if (name === 'warn') [0, 0.24, 0.48].forEach(q => T(196, t + q, 0.2, 0.22, 'triangle', this.fx, 262));
+    if (name === 'freeze') [0, 5, 9, 14].forEach((k, i) => T(hz(98 - k), t + i * 0.05, 0.5, 0.1));
+    if (name === 'stomp') { T(95, t, 0.24, 0.45, 'sine', this.fx, 42); H(t, 0.12, 0.16, 260); }
     if (name === 'pop') { T(420, t, 0.1, 0.22, 'sine', this.fx, 900); }
     if (name === 'party') [0, 4, 7, 12, 7, 12, 16, 19].forEach((k, i) => { T(hz(67 + k), t + i * 0.13, 0.5, 0.18, 'triangle'); T(hz(55 + k), t + i * 0.13, 0.5, 0.1, 'square'); });
   }

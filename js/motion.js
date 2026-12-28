@@ -11,7 +11,7 @@ export class Motion {
   reset() {
     this.p = null; this.base = null; this.last = 0; this.lostAt = 0; this.calib = 0; this.calRef = null;
     this.ducking = false; this.duckAt = 0; this.uprightAt = 0; this.jumpAt = -9; this.jumps = 0;
-    this.run = 0; this.runRaw = 0; this.flap = 0; this.flapRaw = 0; this.spins = 0; this.throws = 0; this.throwAt = -9; this.trail = []; this.turnAt = 0; this.dips = 0; this.side = false; this.back = false; this.spinAt = -9; this.oddSince = 0; this.lane = 0; this.seen = false; this.arms = null; this.armed = true;
+    this.run = 0; this.runRaw = 0; this.flap = 0; this.flapRaw = 0; this.spins = 0; this.throws = 0; this.throwAt = -9; this.trail = []; this.turnAt = 0; this.dips = 0; this.side = false; this.back = false; this.spinAt = -9; this.oddSince = 0; this.moving = 0; this.sway = 0; this.stomp = 0; this.hands = []; this.lane = 0; this.seen = false; this.arms = null; this.armed = true;
   }
   // How badly a found body fits this player. Follow the same person from frame to frame.
   cost(l, aspect) {
@@ -67,6 +67,18 @@ export class Motion {
       this.flapRaw += (Math.min(beat, 6) - this.flapRaw) * (1 - Math.exp(-dt / 0.4)); this.flap = clamp((this.flapRaw - 0.7) / 1.3);
     }
 
+    // how much the whole body is moving, for dancing and freezing; tiny tracking jitters do not count
+    if (prev) {
+      const go = ['nose', 'wrL', 'wrR', 'elL', 'elR', 'hipL', 'hipR', ...(this.legsSeen ? ['knL', 'knR'] : [])].filter(n => p[n].v > 0.4 && prev[n].v > 0.4), avg = go.reduce((q, n) => q + Math.max(0, Math.hypot(p[n].x - prev[n].x, p[n].y - prev[n].y) / dt / b.T - 0.12), 0) / Math.max(1, go.length);
+      this.moving += (Math.min(avg, 3) - this.moving) * (1 - Math.exp(-dt / 0.25));
+      // waddling: shoulders swinging or tipping from side to side
+      const tip = q => (q.shR.y - q.shL.y) / b.T, side = Math.abs(p.sh.x - prev.sh.x) / dt / b.T + Math.abs(tip(p) - tip(prev)) / dt * 0.8; this.sway += (Math.min(side, 3) - this.sway) * (1 - Math.exp(-dt / 0.5));
+      // stomping: knees going up and down in turn, however slowly
+      const knees = this.legsSeen ? Math.abs((p.knL.y - p.knR.y) - (prev.knL.y - prev.knR.y)) / dt / b.T : 0; this.stomp += (Math.min(knees, 4) - this.stomp) * (1 - Math.exp(-dt / 0.6));
+    }
+    // where the hands are, in torsos from the middle of the shoulders: right and up are positive
+    this.hands = ['L', 'R'].map(s => ({ x: (p['wr' + s].x - p.sh.x) / b.T, y: (p.sh.y - p['wr' + s].y) / b.T, ok: p['wr' + s].v > 0.35 }));
+
     // throw: one hand sweeps a long way, fast. Overarm, underarm and wild swings all count.
     const now = { t, h: ['L', 'R'].map(s => ({ x: p['wr' + s].x - p['sh' + s].x, y: p['wr' + s].y - p['sh' + s].y, ok: p['wr' + s].v > 0.3 })) };
     this.trail = this.trail.filter(q => t - q.t < 0.42); this.trail.push(now);
@@ -107,6 +119,7 @@ export class Motion {
   }
   setBase(p, T) { Object.assign(this.base, { y: p.sh.y, hy: p.hip.y, T }); }
 
+  get armsOut() { const p = this.p; return !!p && !!this.base && this.seen && this.hands.length > 1 && this.hands.every((h, i) => h.ok && Math.abs(h.x) > 0.55 && h.y > -0.75) && this.hands[0].x * this.hands[1].x < 0; }
   // Generous matching: four-year-old poses are rarely tidy.
   matches(name) {
     const p = this.p; if (!p || !this.base || !this.seen) return false;
