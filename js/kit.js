@@ -1,20 +1,58 @@
 // Shared materials and small shape helpers. Every material bends with the road.
 import * as THREE from '../vendor/three.module.js';
+import { find } from './skins.js';
 export { THREE };
 export const bend = { value: new THREE.Vector2(0, -0.0016) };
-export function bendy(m, extra) {
+export function bendy(m, extra, key = 'plain') {
   m.onBeforeCompile = s => {
     s.uniforms.uBend = bend; extra?.(s);
     s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n float bz=max(0.,-mvPosition.z-9.); mvPosition.xy+=uBend*bz*bz; gl_Position=projectionMatrix*mvPosition;');
   };
-  return m;
+  m.customProgramCacheKey = () => key; return m;
 }
+export const fine = { value: 1 }; // 1: bumps are drawn. 0: colours only, for slower laptops
+// Raises and lowers the light on a surface by its height `h`, so it looks bumpy without extra shapes.
+export const BUMP = `vec3 bump(vec3 n,vec2 dh,float k){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r=cross(b,n),q=cross(n,a);float d=dot(a,r);
+  return normalize(abs(d)*n-sign(d)*k*(dh.x*r+dh.y*q));}\n`;
+// Wraps a surface round any shape from three sides, so shapes need no unwrapping and parts of any size match.
+// ts: repeats per metre. amt: how strong the light and dark are. bump: height in metres. grad: [low y, high y, darkness at the bottom].
+export function skin(m, name, { ts = 0.8, amt = 0.4, bump = 0.03, grad = [0, 1, 0] } = {}) {
+  const { map, mask } = find(name), u = { uFine: fine, uSkin: { value: map }, uMask: { value: mask }, uAmt: { value: new THREE.Vector3(ts, amt, bump) }, uGrad: { value: new THREE.Vector3(...grad) } };
+  return bendy(m, s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = 'varying vec3 vAt,vFace; varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vAt=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz)); vFace=abs(normal); vUp=position.y;
+      #ifdef USE_INSTANCING
+        vAt+=instanceMatrix[3].xyz*vec3(.37,0.,.37);
+      #endif`);
+    s.fragmentShader = 'varying vec3 vAt,vFace; varying float vUp; uniform sampler2D uSkin; uniform vec4 uMask; uniform vec3 uAmt,uGrad; uniform float uFine; float high; vec2 rise;\n' + s.fragmentShader
+      .replace('void main() {', BUMP + 'void main() {')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // only the sides that face us are read, and the slope only close by, where it can be seen
+        vec3 q3=vAt*uAmt.x,qx=dFdx(q3),qy=dFdy(q3),w3=vFace*vFace; w3*=w3; w3/=w3.x+w3.y+w3.z+1e-5; w3=max(w3-.12,0.); w3/=w3.x+w3.y+w3.z+1e-5; high=0.; rise=vec2(0.);
+        vec2 f,fx,fy; float hx=0.,hy=0.,hz=0.,h0;
+        if(w3.x>0.) hx=dot(textureGrad(uSkin,q3.zy,qx.zy,qy.zy),uMask); if(w3.y>0.) hy=dot(textureGrad(uSkin,q3.xz,qx.xz,qy.xz),uMask); if(w3.z>0.) hz=dot(textureGrad(uSkin,q3.xy,qx.xy,qy.xy),uMask);
+        high=dot(vec3(hx,hy,hz),w3);
+        if(w3.x>max(w3.y,w3.z)){f=q3.zy;fx=qx.zy;fy=qy.zy;h0=hx;}else if(w3.y>w3.z){f=q3.xz;fx=qx.xz;fy=qy.xz;h0=hy;}else{f=q3.xy;fx=qx.xy;fy=qy.xy;h0=hz;}
+        if(uFine>.5&&dot(fx,fx)+dot(fy,fy)<.0006) rise=vec2(dot(textureGrad(uSkin,f+fx,fx,fy),uMask),dot(textureGrad(uSkin,f+fy,fx,fy),uMask))-h0;
+        diffuseColor.rgb*=(1.+(high-.5)*2.*uAmt.y)*(1.-uGrad.z*(1.-smoothstep(uGrad.x,uGrad.y,vUp)));`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(normal,rise,uAmt.z);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(.5-high)*.25,.05,1.);');
+  }, 'skin');
+}
+export const shine = { env: null }; // a small picture of the sky for glossy things to reflect
 const cache = {};
 export function mat(color, o = {}) {
-  const key = color + JSON.stringify(o);
-  return cache[key] ??= bendy(new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o }));
+  const key = color + JSON.stringify(o); if (cache[key]) return cache[key];
+  const { tex, ts, amt, bump, grad, ...rest } = o, m = new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...rest });
+  if (m.roughness <= 0.4 && shine.env) { m.envMap = shine.env; m.envMapIntensity = 0.7; }
+  return cache[key] = tex ? skin(m, tex, { ts, amt, bump, grad }) : bendy(m);
 }
+// ready-made surfaces
+export const furry = (c, o) => mat(c, { roughness: 0.92, tex: 'fur', ts: 0.95, amt: 0.3, bump: 0.035, ...o }), rocky = (c, o) => mat(c, { roughness: 0.88, tex: 'stone', ts: 0.42, amt: 0.42, bump: 0.07, ...o });
+export const woody = (c, o) => mat(c, { roughness: 0.9, tex: 'bark', ts: 0.6, amt: 0.5, bump: 0.09, ...o }), leafy = (c, o) => mat(c, { roughness: 0.85, tex: 'leaf', ts: 0.5, amt: 0.42, bump: 0.07, ...o });
+export const snowy = (c, o) => mat(c, { roughness: 0.8, tex: 'snow', ts: 0.6, amt: 0.14, bump: 0.12, ...o }), planky = (c, o) => mat(c, { roughness: 0.75, tex: 'grain', ts: 0.55, amt: 0.4, bump: 0.05, ...o });
 export function mesh(geo, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
   const o = new THREE.Mesh(geo, typeof m === 'number' ? mat(m) : m);
   o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = o.receiveShadow = true; return o;

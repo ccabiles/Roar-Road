@@ -317,14 +317,14 @@ function take(id) {
 async function begin() {
   $('pickNote').textContent = '';
   try { if (!stream) { try { sessionStorage.setItem('asked', '1'); } catch (e) { } stream = await media(); } } catch (err) {
-    $('pickNote').textContent = err.name === 'NotFoundError' ? 'I could not find a camera on this device. Use a laptop with a webcam, or choose Play with keys.' : 'The camera is not available. If you just allowed it, press Go again. Otherwise allow the camera for this page in the browser (Chrome works best), or choose Play with keys.'; return;
+    $('pickNote').textContent = err.name === 'NotFoundError' ? 'I could not find a camera on this device. Use a laptop with a webcam, or choose Play with keys.' : 'The camera is not available. If you just allowed it, press Go again. Otherwise allow the camera for this page in the browser, or choose Play with keys.'; return;
   }
   G.camera = true; G.state = 'setup'; motions = G.two ? [new Motion([0, 0.5]), new Motion([0.5, 1])] : [new Motion()]; G.setupT = 0; show('setup'); $('setupHead').textContent = 'Getting ready'; [0, 1].forEach(k => $('ring' + k).style.width = 0);
   $('setupSay').textContent = G.two ? 'Grown-up: stand both players side by side, an arm’s length apart, about 2.5 metres (8 feet) from the laptop, with both in the picture from head to knees.' : 'Grown-up: clear a space about 2 metres (6 feet) from the laptop, and tilt the screen until you can see your child from head to knees.';
   try {
     if (stream.getAudioTracks().length && !voice.on) voice.start(sound.ctx, stream);
     if (!tracker) { const tr = new Tracker((people, t, a) => assign(motions, people, t, a)); await tr.start($('video'), stream); tracker = tr; } G.ready = true;
-  } catch (e) { console.error(e); if (G.state === 'setup') { $('setupHead').textContent = 'Body tracking could not start'; $('setupSay').textContent = 'Please reload the page in an up-to-date Chrome or Edge. You can also go back and choose Play with keys.'; } }
+  } catch (e) { console.error(e); if (G.state === 'setup') { $('setupHead').textContent = 'Body tracking could not start'; $('setupSay').textContent = 'Please reload the page, and check that the browser is up to date (Chrome, Edge and Firefox all work). You can also go back and choose Play with keys.'; } }
 }
 async function media() {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no camera'), { name: 'NotFoundError' });
