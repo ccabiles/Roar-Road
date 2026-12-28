@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Roar Road</title>
-<meta name="claude:search" content="A 3D movement game for young children, played with a laptop camera and microphone. The child runs on the spot, jumps, ducks, steps left and right, flaps their arms to fly, spins to change character, picks one of three treasure chests to win powers or extra hearts for the boss fight, copies poses, throws snowballs at a silly boss, roars and tiptoes quietly to guide a character (a dinosaur, bunny, cat, unicorn, robot or panda) along a road through a blossom valley, glowing woods and snowy peaks. One child can play alone, or two people can race side by side on the same camera. An active body-tracking exercise game, or exergame, in the style of an endless runner.">
+<meta name="claude:search" content="A 3D movement game for young children, played with a laptop camera and microphone. The child runs on the spot, jumps, ducks, steps left and right, flaps their arms to fly, spins to change character, picks one of three treasure chests to win powers or extra hearts for the boss fight, copies poses, beats a different silly boss in each land, blows, claps and sings, roars and tiptoes quietly to guide a character (one of twelve, from a dinosaur to a mermaid) along a road through a blossom valley, glowing woods, snowy peaks, a beach, a jungle and space. One child can play alone, or two people can race side by side on the same camera. An active body-tracking exercise game, or exergame, in the style of an endless runner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -39,8 +39,8 @@ h1,h2,.word{font-family:"Lilita One","Baloo 2",sans-serif;font-weight:400;margin
 #sheet{pointer-events:auto;background:var(--paper);width:100%;border-radius:34px 34px 0 0;padding:16px 16px 20px;display:grid;gap:14px;justify-items:center}
 #sheet p{margin:0;max-width:640px;text-align:center}#sheet p:empty{display:none}
 #sheet .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}#sheet .big{padding:14px 34px 16px;font-size:30px}
-#cast{display:grid;grid-template-columns:repeat(6,minmax(0,124px));gap:12px;width:100%;justify-content:center}
-#cast button{background:#fff;border-radius:24px;padding:6px 6px 4px;border:5px solid transparent;font-size:20px;line-height:1.3}#cast img{display:block;width:100%;aspect-ratio:1;border-radius:16px}
+#cast{display:grid;grid-template-columns:repeat(12,minmax(0,98px));gap:8px;width:100%;justify-content:center}
+#cast button{background:#fff;border-radius:24px;padding:6px 6px 4px;border:5px solid transparent;font-size:18px;line-height:1.3}#cast img{display:block;width:100%;aspect-ratio:1;border-radius:16px}
 #cast button[aria-pressed=true]{border-color:var(--hot);background:#ffe1d6}#cast button:disabled{opacity:.35;cursor:default}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hud button{pointer-events:auto}
@@ -66,6 +66,11 @@ canvas.cam{width:100%;height:100%;display:block}
 .keys b{display:inline-block;min-width:1.6em;text-align:center;background:#e6dcf2;border-radius:7px;padding:0 6px}
 
 #end{place-items:end center;background:none}
+.sticker{width:88px;height:88px;filter:drop-shadow(2px 0 #fff) drop-shadow(-2px 0 #fff) drop-shadow(0 2px #fff) drop-shadow(0 -2px #fff) drop-shadow(0 3px 4px rgba(43,28,77,.3))}.sticker svg,.sticker img{display:block;width:100%;height:100%}.sticker img{border-radius:50%;object-fit:cover}
+.sticker.gold{border-radius:50%;background:radial-gradient(circle,#fff3b0 35%,#ffc21a)}.sticker.gold svg,.sticker.gold img{transform:scale(.8)}
+#book{z-index:5}#book .card{max-width:900px;padding:22px 26px;gap:12px}#pages{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:14px 10px;width:100%;background:#d9efff;border-radius:24px;padding:18px 14px}#pages figure{margin:0;display:grid;justify-items:center;gap:6px}#pages .sticker{width:min(74px,100%);height:auto;aspect-ratio:1}#pages figcaption{font-size:14px;line-height:1.15;font-weight:600}#pages .none .sticker{filter:brightness(0) opacity(.13)}
+#won{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}#won[hidden]{display:none}#won>div{display:flex;align-items:center;gap:14px;font-weight:600;text-align:left}#won .sticker{animation:stick .7s cubic-bezier(.3,1.6,.5,1) .3s both}@keyframes stick{from{transform:scale(2.4) rotate(-40deg);opacity:0}}@media(prefers-reduced-motion:reduce){#won .sticker{animation:none}}
+.book{align-self:flex-start}@media(max-width:700px){#pages{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #end .card{max-width:860px;padding:20px 28px;margin-bottom:8px;gap:12px}
 #tally{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 26px;font-size:19px}#tally b{font:400 34px/1 "Lilita One",sans-serif;color:var(--hot);margin-right:7px}
 @media(max-width:600px){#way{display:none}.big{font-size:28px;padding:17px 28px}.msg{white-space:normal;width:90%}}
@@ -83,8 +88,10 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
 #boss{position:absolute;left:96px;top:128px;width:min(30vw,330px);text-align:center}#boss .word{font-size:30px;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}#boss div{position:relative;height:36px;border-radius:18px;background:var(--ink);border:5px solid var(--paper);padding:4px 4px 4px 26px;margin-top:4px}#boss svg{position:absolute;left:-16px;top:-11px;width:48px;height:48px}#boss.ouch div{transform:scale(1.05)}#boss i{display:block;height:100%;border-radius:8px;background:#8a4fd6;transition:width .2s,background .3s}.two #boss{left:50%;transform:translateX(-50%);top:18px;width:min(30vw,330px)}
 #keys2{right:18px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .side{display:flex;align-items:center;gap:14px;text-align:left}.side img{width:92px;border-radius:22px}.side span{display:block;line-height:1.5}.side b{font-size:26px!important}
-@media(max-width:700px){#cast{grid-template-columns:repeat(3,minmax(0,96px))}.two .stars{font-size:24px;padding:4px 12px 4px 6px}.two .stars svg{display:none}.two .stars.p1{right:140px}}
-@media(max-height:640px){#cast{grid-template-columns:repeat(6,minmax(0,96px))}#sheet{gap:9px;padding:10px 12px 14px}#sheet .big{font-size:24px;padding:10px 26px 12px}}
+@media(min-width:900px){#sheet{grid-template-columns:auto auto;justify-content:center;column-gap:36px}#sides,#cast,#pickNote{grid-column:1/-1}}
+@media(max-width:1080px){#cast{grid-template-columns:repeat(6,minmax(0,84px))}}
+@media(max-width:700px){#cast{grid-template-columns:repeat(4,minmax(0,80px))}.two .stars{font-size:24px;padding:4px 12px 4px 6px}.two .stars svg{display:none}.two .stars.p1{right:140px}}
+@media(max-height:640px){#sheet{gap:9px;padding:10px 12px 14px}#sheet .big{font-size:24px;padding:10px 26px 12px}}
 </style></head><body>
 <canvas id="view"></canvas>
 
@@ -93,6 +100,7 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
   <p id="intro">Jump, duck, run, fly, pose, roar and tiptoe all the way to the party.
     <small id="note">Uses your camera and microphone. Video and sound stay on this computer and are never saved.</small></p>
   <div class="row"><button class="big" id="one">1 player</button><button class="big blue" id="duo">2 players</button></div>
+  <button class="soft book" id="bookOpen">Sticker book <b id="bookCount"></b></button>
 </main>
 
 <section id="pick" hidden>
@@ -132,7 +140,8 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
 </div>
 
 <section class="panel" id="paused" hidden><div class="card"><h2>Rest time</h2><p id="restSay"></p><button class="big" id="resume">Keep going</button><button class="soft" id="quit">Start again</button></div></section>
-<section class="panel" id="end" hidden><div class="card"><h2 id="endHead"></h2><div id="tally"></div><div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center"><button class="big" id="again">Play again</button><button class="soft" id="swap">Change characters</button><button class="soft" id="home">Finish</button></div></div></section>
+<section class="panel" id="book" role="dialog" aria-modal="true" aria-labelledby="bookHead" hidden><div class="card"><h2 id="bookHead">Sticker book</h2><p id="bookNote"></p><div id="pages"></div><button class="big" id="bookShut">Close</button></div></section>
+<section class="panel" id="end" hidden><div class="card"><h2 id="endHead"></h2><div id="won" hidden></div><div id="tally"></div><div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center"><button class="big" id="again">Play again</button><button class="soft" id="bookEnd">Sticker book</button><button class="soft" id="swap">Change characters</button><button class="soft" id="home">Finish</button></div></div></section>
 <video id="video" playsinline muted hidden></video>
 <script type="module" src="js/game.js"></script>
 </body></html>

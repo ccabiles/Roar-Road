@@ -22,6 +22,7 @@ run('look sideways x3 (no spin)',15,t=>{const c=t%5;return{yaw:c<1.5?1.4*S(c/1.5
 const thr=(hi,lo,sec)=>t=>{const c=t%2;const a=c<.8?lo+(hi-lo)*c/.8:c<.8+sec?hi+(lo-hi)*(c-.8)/sec:lo;return{armR:[a,a]}};
 run('THROW 5 overarm',10,thr(2.7,.5,.22));run('THROW 5 lazy overarm',10,thr(2.2,.6,.35));run('THROW 5 underarm',10,t=>{const c=t%2,a=c<.25?.1+c/.25*1.8:c<1.2?1.9-(c-.25)/.95*1.8:.1;return{armR:[a,a]}});
 run('FLAP slow small',8,t=>{const a=1.5+.6*S(t*2*pi*1.2);return {arm:[a,a],up:.04*S(t*7)}});run('FLAP fast big',8,t=>{const a=1.5+.9*S(t*2*pi*2);return {arm:[a,a],up:.06+.06*S(t*12)}});
+{const cl=(name,per,open)=>{const m=run(name,per*5+.1,t=>{const c=(t%per)/per,k=c<.5?1-c*2:c*2-1;return{arm:[.75,-1.35+k*open]}});console.log('    claps seen:',m.claps)};cl('CLAP 5 slow',1.2,2.0);cl('CLAP 5 quick',.6,2.0);for(const [n,f] of [['FALSE ducks',t=>({crouch:t%3<1?.8:0})],['FALSE dance',t=>({x:.12*S(t*5),arm:[1.2+.6*S(t*5),1.6+.6*S(t*5)]})],['FALSE jumps',t=>({up:.35*Math.abs(S(t*3))})]]){const q=run(n,6,f);console.log('    claps seen:',q.claps)}const w=run('RUN, no claps',6,t=>({arm:[.6+.3*S(t*12),1.6]}));console.log('    claps seen:',w.claps)}
 const P={airplane:{arm:[1.5,1.6]},tree:{arm:[2.8,3]},bunny:{arm:[2,4]},hero:{arm:[.9,-.6]},flamingo:{arm:[1.3,1.4],kneeL:1},star:{arm:[2.1,2.2],spread:.6},stand:{}};
 for(const k in P){const m=run('pose '+k,2,()=>P[k]);console.log('    matches:',Object.keys(P).filter(q=>m.matches(q)).join(' ')||'none')}
 // two people: P1 jumps, P2 ducks and steps; the list order is shuffled every frame, and P2 leaves for a while
@@ -31,3 +32,7 @@ for(const k in P){const m=run('pose '+k,2,()=>P[k]);console.log('    matches:',O
   let l=[at(c,W*.27)];if(!gone)l.push(at(b,W*.73));if(R()>0)l.reverse();assign(m,l,t,W);if(gone&&t>12.6&&(m[1].seen||!m[0].seen))lostOk=false;
   m.forEach((x,k)=>{if(x.ducking&&!w[k])d[k]++;w[k]=x.ducking;if(x.base)minmax[k]=[Math.min(minmax[k][0],x.lane),Math.max(minmax[k][1],x.lane)]})}
  console.log('TWO  P1 jumps',m[0].jumps,'ducks',d[0],'lane',minmax[0],'| P2 jumps',m[1].jumps,'ducks',d[1],'lane',minmax[1],'| absence noticed',lostOk)}
+// dancing, freezing, waddling, stomping, balancing
+{const go=(name,f,sec=6)=>{const m=new Motion();let t=0,s={moving:0,sway:0,stomp:0,out:0,jumps:0},n=0;while(t<3.2){t+=1/25;m.update(body({}),t,A)}const t0=t;while(t-t0<sec){t+=1/25;m.update(body(f(t-t0)),t,A);if(t-t0>1.5){n++;s.moving+=m.moving;s.sway+=m.sway;s.stomp+=m.stomp;s.out+=m.armsOut?1:0}}for(const k in s)s[k]=+(s[k]/n).toFixed(2);s.jumps=m.jumps;console.log(name.padEnd(26),JSON.stringify(s))};
+go('STILL',()=>({}));go('STILL, noisy tracking',()=>({noise:.01}));go('DANCE gentle',t=>({x:.12*S(t*5),arm:[1.2+.6*S(t*5),1.6+.6*S(t*5)],up:.04*S(t*10)}));go('DANCE wild',t=>({x:.2*S(t*7),arm:[1.5+S(t*7),2+S(t*7)],up:.1+.1*S(t*14)}));
+go('WADDLE',t=>({x:.28*S(t*5)}));go('WADDLE small',t=>({x:.16*S(t*5)}));go('STOMP slow',t=>({kneeL:Math.max(0,S(t*5)),kneeR:Math.max(0,-S(t*5))}));go('ARMS OUT',()=>({arm:[1.5,1.6]}));go('ARMS OUT droopy',()=>({arm:[1.15,1.2]}));go('ARMS DOWN',()=>({arm:[.2,.2]}));}

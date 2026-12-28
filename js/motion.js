@@ -11,7 +11,7 @@ export class Motion {
   reset() {
     this.p = null; this.base = null; this.last = 0; this.lostAt = 0; this.calib = 0; this.calRef = null;
     this.ducking = false; this.duckAt = 0; this.uprightAt = 0; this.jumpAt = -9; this.jumps = 0;
-    this.run = 0; this.runRaw = 0; this.flap = 0; this.flapRaw = 0; this.spins = 0; this.throws = 0; this.throwAt = -9; this.trail = []; this.turnAt = 0; this.dips = 0; this.side = false; this.back = false; this.spinAt = -9; this.oddSince = 0; this.moving = 0; this.sway = 0; this.stomp = 0; this.hands = []; this.lane = 0; this.seen = false; this.arms = null; this.armed = true;
+    this.run = 0; this.runRaw = 0; this.flap = 0; this.flapRaw = 0; this.spins = 0; this.throws = 0; this.throwAt = -9; this.claps = 0; this.apart = false; this.nearest = 9; this.widest = 0; this.clapAt = -9; this.trail = []; this.turnAt = 0; this.dips = 0; this.side = false; this.back = false; this.spinAt = -9; this.oddSince = 0; this.moving = 0; this.sway = 0; this.stomp = 0; this.hands = []; this.lane = 0; this.seen = false; this.arms = null; this.armed = true;
   }
   // How badly a found body fits this player. Follow the same person from frame to frame.
   cost(l, aspect) {
@@ -78,6 +78,13 @@ export class Motion {
     }
     // where the hands are, in torsos from the middle of the shoulders: right and up are positive
     this.hands = ['L', 'R'].map(s => ({ x: (p['wr' + s].x - p.sh.x) / b.T, y: (p.sh.y - p['wr' + s].y) / b.T, ok: p['wr' + s].v > 0.35 }));
+
+    // clap: the hands come together after being well apart
+    const [hl, hr] = this.hands, gap = hl.ok && hr.ok ? Math.hypot(hl.x - hr.x, hl.y - hr.y) : 0;
+    if (gap) { // tracking smooths out quick claps, so watch for the hands closing in and opening again rather than a fixed distance
+      if (this.apart) { this.widest = Math.max(this.widest, gap); if (gap < 0.62 && gap < this.widest - 0.24) { this.apart = false; this.nearest = gap; if (t - this.clapAt > 0.22) { this.claps++; this.clapAt = t; } } }
+      else { this.nearest = Math.min(this.nearest, gap); if (gap > this.nearest + 0.2) { this.apart = true; this.widest = gap; } }
+    }
 
     // throw: one hand sweeps a long way, fast. Overarm, underarm and wild swings all count.
     const now = { t, h: ['L', 'R'].map(s => ({ x: p['wr' + s].x - p['sh' + s].x, y: p['wr' + s].y - p['sh' + s].y, ok: p['wr' + s].v > 0.3 })) };
