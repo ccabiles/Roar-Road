@@ -1,5 +1,5 @@
 // Runs the trip: what comes next, what counts as doing it, and what everyone says. One player, or two side by side.
-import { World } from './world.js';
+import { World, LANDS } from './world.js';
 import { Hero, POSES, CAST } from './hero.js';
 import { Motion, assign } from './motion.js';
 import { Tracker } from './tracker.js';
@@ -9,21 +9,25 @@ import { drawKid } from './kid.js';
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pickOne = a => a[Math.floor(Math.random() * a.length)];
 
 const world = new World($('view')), sound = new Sound(), voice = new Voice(), heroes = CAST.map(c => new Hero(c));
-const keys = {}, G = { state: 'title', two: false, long: false, camera: false, dist: 0, t: 0, speed: 0, chosen: ['pip', 'momo'], choosing: 0, players: [] };
+const keys = {}, G = { state: 'title', two: false, trip: 'home', camera: false, dist: 0, t: 0, speed: 0, chosen: ['pip', 'momo'], choosing: 0, players: [] };
 try { const c = JSON.parse(localStorage.getItem('roar-road-chosen')); if (c?.length === 2 && c[0] !== c[1] && c.every(id => CAST.some(k => k.id === id))) G.chosen = c; } catch (e) { }
 let tracker = null, stream = null, motions = [];
 const heroOf = id => heroes[CAST.findIndex(c => c.id === id)], onStage = (...list) => heroes.forEach(h => { h.crown.visible = false; h.root.scale.setScalar(1); list.includes(h) ? world.scene.add(h.root) : world.scene.remove(h.root); });
 
 // ---------- the trip
-function plan(long, mic, two) {
-  const poses = shuffle(Object.keys(POSES).filter(p => p !== 'idle')), voiceMove = i => mic ? (i ? 'quiet' : 'shout') : 'pose';
-  const lands = [['jump', 'dodge', 'duck', 'chest', 'fly', 'pose', 'run'], ['dodge', voiceMove(1), 'jump', 'fly', 'chest', 'pose', 'duck'], ['jump', voiceMove(0), 'dodge', 'run', 'chest', 'duck', 'fly', 'pose']];
-  if (long) { lands[0].push('jump', 'duck', 'fly', 'dodge', 'pose'); lands[1].push('run', 'chest', 'jump', voiceMove(0), 'dodge', 'pose'); lands[2].push('jump', voiceMove(1), 'dodge', 'fly', 'run', 'pose'); }
-  let d = 34, side = Math.random() < 0.5 ? -1 : 1, n = 0; const list = [];
-  for (const land of lands) for (const type of land) {
-    const e = { type, d, s: two ? [{}, {}] : [{}] }; if (type === 'dodge') e.free = side = -side; if (type === 'pose') e.pose = poses[n++ % poses.length];
-    e.len = type === 'quiet' ? 15 : type === 'run' ? 46 : type === 'fly' ? 52 : 0; list.push(e); d += e.len + 30; if (list.length === 1 || list.length === 9) { e.hint = true; d += 20; } // room to try a spin
-  }
+const TRIPS = { home: [0, 1, 2], far: [3, 4, 5], all: [0, 1, 3, 4, 2, 5] };
+// Every trip draws a different mix of challenges, so it stays short but is never the same twice.
+function plan(route, mic, two) {
+  const poses = shuffle(Object.keys(POSES).filter(p => p !== 'idle')), n = route.length > 3 ? 3 : 4, list = [], first = shuffle(['fly', 'run', 'pose', 'wall', ...(mic ? ['shout', 'quiet'] : [])]), bag = [];
+  let d = 34, side = Math.random() < 0.5 ? -1 : 1, posed = 0; const special = () => { if (!bag.length) bag.push(...(list.length < 9 ? first : shuffle([...first]))); return bag.shift(); };
+  route.forEach((_, i) => {
+    const moves = shuffle(['jump', 'dodge', 'duck']).slice(0, route.length > 3 ? 2 : 3), land = []; if (!i) moves.sort((a, b) => (b === 'jump') - (a === 'jump')); // start with something easy
+    for (let k = 0; k < Math.max(moves.length, n - 1); k++) { if (moves[k]) land.push(moves[k]); if (k < n - 1) land.push(special()); } if (route.length < 4 || i % 2) land.splice(4, 0, 'chest');
+    for (const type of land) {
+      const e = { type, d, s: two ? [{}, {}] : [{}] }; if (type === 'dodge') e.free = side = -side; if (type === 'pose' || type === 'wall') e.pose = poses[posed++ % poses.length]; if (type === 'wall') e.d = d += 6;
+      e.len = type === 'quiet' ? 15 : type === 'run' ? 46 : type === 'fly' ? 52 : 0; list.push(e); d += e.len + 30; if (list.length === 1 || list.length === 9) { e.hint = true; d += 20; } // room to try a spin
+    }
+  });
   list.push({ type: 'boss', d: d + 10, len: 0, s: two ? [{}, {}] : [{}] }); d += 40;
   return { list, length: d + 4 };
 }
@@ -32,15 +36,15 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 const STAND = 15; // how far from the boss the players stop
 function setTrip() {
   G.players.forEach(disarm); [0, 1].forEach(k => $('pow' + k).replaceChildren());
-  const two = G.two, trip = plan(G.long, voice.on || !G.camera, two);
+  const two = G.two, route = TRIPS[G.trip], trip = plan(route, voice.on || !G.camera, two);
   if (!G.camera) trip.list.forEach(e => { if (e.type === 'quiet') { e.type = 'jump'; e.len = 0; } });
-  world.build(trip.length, two); G.events = trip.list; G.length = trip.length; G.dist = 0; G.speed = 0; G.said = {}; G.lostFor = 0; G.away = false;
+  world.build(trip.length, two, route); G.landSeen = 0; G.ball = route.at(-1) === 5 ? 'moon balls' : 'snowballs'; G.events = trip.list; G.length = trip.length; G.dist = 0; G.speed = 0; G.said = {}; G.lostFor = 0; G.away = false;
   G.players = (two ? [0, 1] : [0]).map(k => ({ k, c: CAST.find(c => c.id === G.chosen[k]), hero: heroOf(G.chosen[k]), motion: motions[k], cx: two ? (k ? 2.85 : -2.85) : 0, reach: two ? 1.35 : 2.35, dist: 0, speed: 0, i: 0, x: two ? (k ? 2.85 : -2.85) : 0, y: 0, air: null, stars: 0, combo: 0, powers: [], health: HEARTS * 4, max: HEARTS * 4, jumpsSeen: motions[k]?.jumps || 0, spinsSeen: motions[k]?.spins || 0, throwsSeen: motions[k]?.throws || 0, tally: { jump: 0, duck: 0, pose: 0, shout: 0, quiet: 0, run: 0, fly: 0, spin: 0, chest: 0, toss: 0, first: 0 } }));
   onStage(...G.players.map(p => p.hero));
   const make = { jump: 'log', duck: 'branch', shout: 'cloud', quiet: 'bear' }, sides = G.players.map(p => p.cx);
   G.events.forEach((e, i) => {
     if (e.type === 'dodge') { if (two) sides.forEach(cx => world.rock(e.d, e.free, cx, 0.72)); else world.rock(e.d, e.free); }
-    else e.obj = e.type === 'boss' ? world.boss(e.d, STAND, sides, two ? 1.4 : 2.3, two ? 0.72 : 1) : e.type === 'chest' ? world.chests(e.d, sides, two ? 1.35 : 2.2, two ? 0.72 : 1) : e.type === 'fly' ? world.sky2(e.d, e.len) : e.type === 'run' ? world.rainbow(e.d, e.len) : e.type === 'pose' ? world.gate(e.d, two) : world[make[e.type]](e.type === 'quiet' ? e.d + e.len / 2 : e.d);
+    else e.obj = e.type === 'boss' ? world.boss(e.d, STAND, sides, two ? 1.4 : 2.3, two ? 0.72 : 1) : e.type === 'chest' ? world.chests(e.d, sides, two ? 1.35 : 2.2, two ? 0.72 : 1) : e.type === 'fly' ? world.sky2(e.d, e.len) : e.type === 'run' ? world.rainbow(e.d, e.len) : e.type === 'pose' ? world.gate(e.d, two) : e.type === 'wall' ? world.wall(e.d, sides, e.pose, two) : world[make[e.type]](e.type === 'quiet' ? e.d + e.len / 2 : e.d);
     // a trail of stars after each challenge, swinging to one side so there is a reason to step across
     const from = e.d + e.len + 6, wide = two ? 1.25 : 2.1, s = [-1, 1, 0][(i + 1) % 3] * wide;
     for (const cx of sides) {
@@ -60,11 +64,12 @@ const LINES = {
   fly: ['Flap your arms! Fly!', 'Time to fly! Flap, flap, flap!', 'Flap your wings and catch the stars!'],
   chest: ['Treasure! Pick a chest. Left, middle, or right? Then jump to open it!', 'Treasure chests! Choose one, then jump!'],
   boss: ['Oh no, it is Grumble! Your treasure powers are ready! Throw snowballs at him! When he throws, hide!'],
+  wall: ['A wall is coming! Make the same shape as the hole!', 'Look at the hole in the wall! Can you make that shape?'],
   shout: ['A grumpy cloud! Roar as loud as you can!', 'Blow the cloud away! Big roar!'], quiet: ['Shh. A sleeping bear. Tiptoe, and be very quiet.', 'Shh. Quiet as a mouse.'], good: ['Yes!', 'You did it!', 'Wow!', 'Super!', 'Great job!', 'Hooray!']
 };
 const WORDS = { jump: 'Jump!', duck: 'Duck!', left: 'Step left!', right: 'Step right!', spin: 'Spin to change!', throw: 'Throw!', hide: 'Hide!', chest: 'Pick, then jump!', run: 'Run!', fly: 'Flap to fly!', shout: 'Roar!', quiet: 'Shh…' };
 function cue(p, move) {
-  if (p.cue === move) return; p.cue = move; const box = $('cue' + p.k); box.hidden = !move; box.classList.remove('good'); if (!move) return;
+  if (p.cue === move) return; p.cue = move; const box = $('cue' + p.k); if (move) box.classList.toggle('aside', G.events?.[p.i]?.type === 'wall' && !!POSES[move]); box.hidden = !move; box.classList.remove('good'); if (!move) return;
   box.querySelector('.word').textContent = WORDS[move] || POSES[move].word; box.querySelector('.meter').hidden = ['jump', 'duck', 'left', 'right', 'spin', 'chest', 'throw', 'hide'].includes(move); fill(p, 0, move === 'quiet' ? '#3f7bff' : move === 'shout' ? '' : '#37b95a');
 }
 function fill(p, v, color) { const f = $('cue' + p.k).querySelector('.meter i'); f.style.width = clamp(v) * 100 + '%'; if (color !== undefined) f.style.background = color; }
@@ -75,7 +80,7 @@ function win(e, s, p, big) {
   if (s.helped) { sound.play('good'); return; }
   const team = ['shout', 'quiet', 'boss'].includes(e.type), first = G.two && !team && e.type !== 'chest' && e.first === undefined; if (first) { e.first = p.k; p.tally.first++; }
   if (e.type === 'chest') { $('cue' + p.k).classList.add('good'); return; } // the treasure is the reward
-  addStar(p, first ? 5 : 3); if (['pose', 'shout', 'quiet'].includes(e.type)) p.tally[e.type]++;
+  addStar(p, first ? 5 : 3); if (['pose', 'shout', 'quiet'].includes(e.type)) p.tally[e.type]++; if (e.type === 'wall') p.tally.pose++;
   $('cue' + p.k).classList.add('good'); const g = pickOne(LINES.good), msg = first ? 'First!' : team && G.two ? 'Good team!' : g; banner(p.k, msg); sound.play(big ? 'open' : 'good'); world.burst(p.x, 2.4, G.dist - p.dist - 1, big ? 70 : 36, big ? 1.2 : 0.8);
   if (G.two ? first || (team && !p.k) : big || Math.random() < 0.4) sound.say(first ? `${p.c.name} is first!` : msg);
 }
@@ -131,7 +136,7 @@ const LOOT = {
 function lootFor(p, e, s) { return s.loot ??= shuffle(['heart', ...[...shuffle(['shield', 'triple', 'giant', 'freeze', 'buddy'].filter(k => !p.powers.includes(k))), 'stars', 'stars'].slice(0, 2)]); }
 function treasure(p, kind) {
   p.tally.chest++; addStar(p, kind === 'stars' ? 10 : 5); if (kind === 'heart') { p.max += 4; p.health += 4; hearts(p); } else if (kind !== 'stars') { p.powers.push(kind); const im = new Image(); im.src = G.icons[kind]; im.alt = LOOT[kind][0]; $('pow' + p.k).append(im); } if (kind === 'giant') p.giant = 5;
-  const m = world.prize(kind); world.scene.add(m); (G.prizes ??= []).push({ m, p, t: 0 }); banner(p.k, LOOT[kind][0]); sound.play('open'); sound.say((G.two ? p.c.name + '! ' : '') + LOOT[kind][1]); world.burst(p.x, 2.4, G.dist - p.dist - 1.5, 80, 1);
+  const m = world.prize(kind); world.scene.add(m); (G.prizes ??= []).push({ m, p, t: 0 }); banner(p.k, LOOT[kind][0]); sound.play('open'); sound.say((G.two ? p.c.name + '! ' : '') + LOOT[kind][1].replace(/snowballs/i, s => s[0] === 'S' ? G.ball[0].toUpperCase() + G.ball.slice(1) : G.ball)); world.burst(p.x, 2.4, G.dist - p.dist - 1.5, 80, 1);
 }
 // Everyone starts with three hearts of four quarters; treasure chests can add more. Every hit takes a quarter; if they ever run out they fill up again, so nobody is sent back.
 const HEARTS = 3, QUARTERS = ['inset(50%)', 'inset(-10% -10% 50% 50%)', 'inset(-10% -10% -10% 50%)', 'polygon(50% -10%, 110% -10%, 110% 110%, -10% 110%, -10% 50%, 50% 50%)', 'none'];
@@ -199,7 +204,7 @@ function stepPlayer(p, dt, away) {
       if (!s.done && gap < 9 && (I.lane * e.free > 0.42 || s.wait > patience)) { s.helped = I.lane * e.free <= 0.42; win(e, s, p); } if (s.done && gap > -2) I.lane = e.free * Math.max(0.9, Math.abs(I.lane));
       if (gap < -2.2) next(p, e, s);
     } else if (e.type === 'boss') {
-      if (gap < STAND + 10 && !e.told) { e.told = e.saying = true; sound.say(LINES.boss[0]).then(() => e.saying = false); } if (gap < STAND + 6) G.shot = 'boss';
+      if (gap < STAND + 10 && !e.told) { e.told = e.saying = true; sound.say(LINES.boss[0].replace('snowballs', G.ball)).then(() => e.saying = false); } if (gap < STAND + 6) G.shot = 'boss';
       if (!e.done) { speed = Math.min(speed, Math.max(0, (gap - STAND) * 1.7)); if (e.fight && I.toss) toss(p, e); }
       else { if (!s.done) { s.helped = e.helped; win(e, s, p, true); } const since = G.t - e.doneAt; if (since < 2.6) { speed = 0; o.cheer = true; } }
       if (gap < -1) next(p, e, s);
@@ -216,6 +221,18 @@ function stepPlayer(p, dt, away) {
       stopAt(5.2); if (gap < 9 || s.told) { tell(e.pose, POSES[e.pose].say); if (!s.done) { o.face = 0; o.pose = e.pose; I.lane = 0; G.shot = 'face'; } }
       if (!s.done && gap < 7) { const ok = I.pose(e.pose); s.hold = clamp((s.hold || 0) + (ok ? dt / 1.1 : -dt / 2)); fill(p, s.hold); if (ok && Math.floor(s.hold * 4) !== s.tick) { s.tick = Math.floor(s.hold * 4); sound.play('star', s.tick); } again(6, 'Copy me! ' + POSES[e.pose].say); if (s.hold >= 1 || s.wait > (rival ? 8 : 16)) { s.helped = s.hold < 1; e.obj.userData.open[p.k] = true; win(e, s, p, true); } }
       if (s.done && G.t - s.doneAt < 0.8) speed = 0; if (gap < -1) next(p, e, s);
+    } else if (e.type === 'wall') {
+      // the wall slides up to the player, waits politely, and passes when the shape is right
+      const u = e.obj.userData, stop = 3.9; if (!s.done) speed = Math.min(speed, Math.max(0, (gap - 6) * 1.7)); I.lane = 0; if (!s.done && gap < 13) I.jump = false;
+      if (gap < 12) { tell(e.pose, pickOne(LINES.wall) + ' ' + POSES[e.pose].say); if (!s.done) G.shot = 'wall'; }
+      if (gap < 8 && !s.done) {
+        const ok = I.pose(e.pose); s.hold = clamp((s.hold || 0) + (ok ? dt / 1.1 : -dt / 2.5)); u.lit[p.k] = s.hold; fill(p, s.hold); if (ok) o.pose = e.pose; if (ok && Math.floor(s.hold * 4) !== s.tick) { s.tick = Math.floor(s.hold * 4); sound.play('star', s.tick); }
+        if (u.z[p.k] < stop) u.z[p.k] = Math.min(stop, u.z[p.k] + dt * (s.hold >= 1 ? 14 : 3.6)); else s.wait += dt;
+        again(5, 'Look at the hole! ' + POSES[e.pose].say);
+        if ((s.hold >= 1 && u.z[p.k] >= stop) || s.wait > (rival ? 7 : 13)) { s.helped = s.hold < 1; win(e, s, p, true); if (s.helped) { sound.say('Bonk! Down it goes!'); sound.play('bonk'); } }
+      }
+      if (s.done) { if (s.helped) u.fall[p.k] = Math.min(1, u.fall[p.k] + dt * 1.8); else { u.z[p.k] += dt * 9; o.pose = u.z[p.k] < 11 ? e.pose : undefined; } if (G.t - s.doneAt < 1.1) { speed = 0; G.shot = 'wall'; } }
+      if (gap < -1) next(p, e, s);
     } else if (e.type === 'shout') {
       if (!e.done) stopAt(7); if (gap < 16) tell('shout', pickOne(LINES.shout)); if (e.told && !e.done) G.music = 0; o.roar = G.roar > 0.3;
       if (e.done && !s.done) { s.helped = e.helped; win(e, s, p, true); } if (s.done && G.t - s.doneAt < 1) { speed = 0; o.roar = true; } if (gap < -1) next(p, e, s);
@@ -259,6 +276,7 @@ function play(dt) {
     if (p.buddy) { p.buddy.root.scale.setScalar(0.55); p.buddy.root.position.set(p.cx + (G.two ? (p.k ? 2.35 : -2.35) : 3.1), 0, z + 0.3); p.buddy.update(dt, G.t, { speed: 0 }); }
   });
   if (!G.said.hi && G.dist > 3) { G.said.hi = true; sound.say(G.two ? `${P[0].c.name} against ${P[1].c.name}! Catch the stars!` : "Let's go! Step side to side to catch the stars!"); }
+  const here = Math.floor(G.dist / world.landLen); if (here > G.landSeen && here < world.route.length) { G.landSeen = here; const name = LANDS[world.route[here]].name; P.forEach(p => banner(p.k, name)); if (!sound.speaking) sound.say(name + '!'); }
   if (!G.said.party && G.length - G.dist < 26) { G.said.party = true; sound.say('Look! The party!'); }
   sound.setMusic(G.music * 0.55); sound.tempo = 1 + clamp((G.speed - 5) / 9) * 0.35; sound.zone = world.land(G.dist);
   const q = G.events[Math.min(...P.map(p => p.i))]; G.canLearn = !sound.speaking && G.music === 0 && !q?.saying && q?.type === 'quiet' && !voice.noisy;
@@ -343,7 +361,7 @@ function startTrip() {
 }
 function pause(on) { if (on && G.state === 'play') { G.state = 'paused'; sound.setMusic(0); sound.hush(); $('restSay').textContent = `Have a sip of water. ${G.players.map(p => p.c.name).join(' and ')} will wait.`; show('paused'); } else if (!on && G.state === 'paused') { G.state = 'play'; show('play'); sound.setMusic(0.55); } }
 function toTitle(to = 'title') {
-  G.players.forEach(disarm);   G.camera = false; G.ready = false; G.players.forEach(p => cue(p, null)); sound.hush(); sound.setMusic(0); world.build(300); G.dist = 0; G.players = []; G.state = to; onStage(heroOf(G.chosen[0])); show(to);
+  G.players.forEach(disarm);   G.camera = false; G.ready = false; G.players.forEach(p => cue(p, null)); sound.hush(); sound.setMusic(0); world.build(300, false, TRIPS[G.trip]); G.dist = 0; G.players = []; G.state = to; onStage(heroOf(G.chosen[0])); show(to);
   if (tracker || stream) { if (tracker) { tracker.stopped = true; tracker.worker.terminate(); } tracker = null; stream?.getTracks().forEach(t => t.stop()); stream = null; voice.on = false; } // camera light goes off
 }
 G.faces = world.portraits(heroes); G.icons = world.icons(['shield', 'triple', 'giant', 'freeze', 'buddy']);
@@ -351,7 +369,7 @@ $('cast').replaceChildren(...CAST.map((c, i) => { const b = document.createEleme
 $('one').onclick = () => choose(false); $('duo').onclick = () => choose(true); $('go').onclick = begin; $('pickBack').onclick = () => toTitle();
 [0, 1].forEach(k => $('side' + k).onclick = () => { G.choosing = k; drawPick(); });
 $('nocam').onclick = () => { G.camera = false; motions = []; startTrip(); };
-$('short').onclick = $('long').onclick = e => { G.long = e.target.id === 'long'; $('long').setAttribute('aria-pressed', G.long); $('short').setAttribute('aria-pressed', !G.long); };
+const trips = Object.keys(TRIPS); trips.forEach(t => $('trip-' + t).onclick = () => { G.trip = t; trips.forEach(q => $('trip-' + q).setAttribute('aria-pressed', q === t)); world.build(300, false, TRIPS[t]); });
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); $('quit').onclick = $('home').onclick = () => toTitle(); $('setupBack').onclick = $('swap').onclick = () => { toTitle(); choose(G.two); }; $('again').onclick = startTrip;
 $('muteBtn').onclick = () => { sound.mute(!sound.muted); $('waves').style.display = sound.muted ? 'none' : ''; };
 addEventListener('keydown', e => { const hot = /^(Arrow|Space)/.test(e.code) && G.state === 'play'; if (hot) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; keys['tap' + e.code] = /^(ArrowUp|KeyW|KeyC|KeyM|KeyT|KeyL)$/.test(e.code); if (e.code === 'Space' && !G.two) keys.tapArrowUp = true; if (e.code === 'Escape') pause(G.state === 'play'); });
