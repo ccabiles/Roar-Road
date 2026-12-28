@@ -1,5 +1,6 @@
 // The road, the three lands it runs through, and the things that stand in the way.
-import { THREE, bend, bendy, mat, mesh, ball, cyl, cone, group, starGeo, RoundBox, pill, lerp, clamp, ease } from './kit.js';
+import { sheet } from './skins.js';
+import { THREE, bend, bendy, BUMP, fine, shine, mat, furry, rocky, woody, leafy, snowy, planky, mesh, ball, cyl, cone, group, starGeo, RoundBox, pill, lerp, clamp, ease } from './kit.js';
 const PI = Math.PI, CH = 40, V = THREE.Vector3;
 const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const LANDS = [
@@ -21,20 +22,22 @@ export class World {
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4); s.add(this.hemi);
     const L = this.sun = new THREE.DirectionalLight(0xffffff, 2.5); L.position.set(-9, 16, 9); L.castShadow = true; L.shadow.mapSize.set(1536, 1536);
     Object.assign(L.shadow.camera, { left: -15, right: 15, top: 20, bottom: -14, near: 1, far: 50 }); L.shadow.normalBias = 0.05; L.shadow.radius = 3; s.add(L, L.target); L.target.position.set(0, 0, -5);
-    this.sky(); this.track = new THREE.Group(); s.add(this.track); this.confetti(); this.time = 0;
+    this.sky(); this.shiny(); this.track = new THREE.Group(); s.add(this.track); this.confetti(); this.time = 0;
     addEventListener('resize', () => this.size()); this.size();
   }
   size() { const w = innerWidth, h = innerHeight; this.gl.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   sky() {
-    this.skyU = { top: { value: C(0) }, low: { value: C(0) }, sun: { value: C(0) }, star: { value: 0 }, t: { value: 0 } };
+    this.skyU = { top: { value: C(0) }, low: { value: C(0) }, sun: { value: C(0) }, star: { value: 0 }, t: { value: 0 }, mist: { value: sheet[2] } };
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU,
       vertexShader: 'varying vec3 p; void main(){p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 p; uniform vec3 top,low,sun; uniform float star,t;
+      fragmentShader: `varying vec3 p; uniform vec3 top,low,sun; uniform float star,t; uniform sampler2D mist;
         float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
         void main(){vec3 d=normalize(p); float y=clamp((d.y+.12)/.62,0.,1.); vec3 c=mix(low,top,pow(y,.75));
         float s=dot(d,normalize(vec3(-.28,.16,-1.))); c+=sun*(smoothstep(.9945,.9965,s)*.55+pow(max(s,0.),40.)*.28);
         vec2 q=vec2(atan(d.x,-d.z)*26.,d.y*30.); vec2 i=floor(q); vec2 f=fract(q)-.5; float r=h(i);
         c+=star*step(.82,r)*smoothstep(.13*r,.0,length(f+vec2(r-.9,.3-r*.4)))*(.6+.4*sin(t*2.+r*60.))*smoothstep(.0,.3,d.y);
+        vec2 m=d.xz/(max(d.y,.0)+.22); float w=texture2D(mist,m*.11+vec2(t*.0012,0.)).a*.65+texture2D(mist,m*.29-vec2(t*.002,.3)).a*.35;
+        c=mix(c,mix(low,vec3(1.),.55)+sun*pow(max(s,0.),8.)*.12,smoothstep(.42,.95,w)*smoothstep(.02,.22,d.y)*(.62-star*.3));
         gl_FragColor=vec4(c,1.); #include <colorspace_fragment>
         }`.replace(' #include', '\n#include') });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), m); this.dome.renderOrder = -10; this.scene.add(this.dome);
@@ -42,11 +45,25 @@ export class World {
       const n = 160, pos = [], R = 210 - k * 40, idx = [];
       for (let i = 0; i <= n; i++) { const a = i / n * PI * 2, y = (k ? 2 : 14) + Math.sin(a * 7 + k) * 7 + Math.sin(a * 17 + k * 3) * 4 + Math.abs(Math.sin(a * 11 + 1)) * (k ? 6 : 14); pos.push(Math.sin(a) * R, y - 14, -Math.cos(a) * R, Math.sin(a) * R, -110, -Math.cos(a) * R); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-      const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide, depthWrite: false })); o.renderOrder = -9 + k; this.scene.add(o); return o;
+      const o = new THREE.Mesh(g, this.ridge(k)); o.renderOrder = -9 + k; this.scene.add(o); return o;
     });
-    const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false, depthWrite: false });
+    const cm = puffy();
     this.clouds = Array.from({ length: 9 }, (_, i) => { const g = new THREE.Group(); for (let j = 0; j < 4; j++) { const b = new THREE.Mesh(ball, cm); b.position.set((j - 1.5) * 7, rnd(i * 9 + j) * 3, 0); b.scale.set(7 + rnd(j + i) * 3, 3.4 + rnd(j * 3 + i) * 2, 3); g.add(b); } g.position.set((i - 4) * 48 + rnd(i) * 20, 34 + rnd(i * 5) * 40, -190); g.scale.setScalar(0.7 + rnd(i * 7) * 0.6); g.renderOrder = -7; this.scene.add(g); return g; });
     this.cloudMat = cm;
+  }
+  // far hills: rock and woods, fading into the haze at their feet
+  ridge(k) {
+    const m = new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide, depthWrite: false }); this.haze ??= { value: C(0xffffff) };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, { tA: { value: sheet[0] }, tC: { value: sheet[2] }, haze: this.haze }); s.vertexShader = 'varying vec3 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vP=position;');
+      s.fragmentShader = 'varying vec3 vP; uniform sampler2D tA,tC; uniform vec3 haze;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 q=vec2(atan(vP.x,-vP.z)*${(210 - k * 40).toFixed(1)},vP.y); float r=texture2D(tA,q*vec2(.022,.03)).${k ? 'a' : 'b'},w=texture2D(tC,q*.009).a;
+        diffuseColor.rgb*=.7+r*.42+w*.25; diffuseColor.rgb=mix(haze,diffuseColor.rgb,smoothstep(-14.,${k ? '12.' : '24.'},vP.y)*.65+.35);`); };
+    m.customProgramCacheKey = () => 'ridge' + k; return m;
+  }
+  shiny() {
+    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 16), p = g.attributes.position, col = [], a = C(0), top = C(0x3f8fd8), mid = C(0xffffff), low = C(0x7a8a70); for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; a.copy(mid).lerp(y > 0 ? top : low, Math.min(1, Math.abs(y) * 1.6)).toArray(col, i * 3); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); const l = new THREE.Mesh(new THREE.SphereGeometry(1.6), new THREE.MeshBasicMaterial({ color: C(0xfff2d8).multiplyScalar(6) })); l.position.set(-4, 7, 4); s.add(l);
+    const pm = new THREE.PMREMGenerator(this.gl); shine.env = pm.fromScene(s, 0.03).texture; pm.dispose();
   }
   // which land is at distance d, with a soft border: [index, next index, mix]
   landAt(d) { const L = this.landLen, i = clamp(Math.floor(d / L), 0, 2), into = d - i * L, n = Math.min(2, i + 1), k = into > L - 16 ? ease(clamp((into - L + 16) / 16)) : 0; return [i, n, k]; }
@@ -55,27 +72,27 @@ export class World {
     WIDE = this.W = two ? 1.42 : 1;
     this.track.clear(); this.length = length; this.landLen = length / 3; this.chunks = []; this.things = []; this.spin = [];
     const shapes = this.shapes ??= this.decor(), end = length + 90;
-    this.groundMat ??= bendy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    this.groundMat ??= earth();
     for (let c = -1; c * CH < end; c++) {
       const g = new THREE.Group(), d0 = c * CH; g.userData.d = d0; this.chunks.push(g); this.track.add(g);
       // ground
-      const geo = new THREE.PlaneGeometry(130, CH, 52, 20).rotateX(-PI / 2), p = geo.attributes.position, col = new Float32Array(p.count * 3), a = C(0), b = C(0);
+      const geo = new THREE.PlaneGeometry(130, CH, 52, 20).rotateX(-PI / 2), p = geo.attributes.position, col = new Float32Array(p.count * 3), kinds = new Float32Array(p.count * 3), a = C(0), b = C(0);
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), d = d0 + CH / 2 - p.getZ(i); p.setZ(i, -d); p.setY(i, height(x, d) - 0.06);
         const [l, n, k] = this.landAt(d), w = clamp(0.5 + Math.sin(x * 0.5 + Math.sin(d * 0.23) * 2) * 0.28 + Math.sin(d * 0.31 + x * 0.17) * 0.3);
         a.set(LANDS[l].g1).lerp(b.set(LANDS[l].g2), w); if (k) { const e = C(LANDS[n].g1).lerp(b.set(LANDS[n].g2), w); a.lerp(e, k); }
-        a.toArray(col, i * 3);
+        a.toArray(col, i * 3); kinds[i * 3 + l] += 1 - k; kinds[i * 3 + n] += k;
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const gm = new THREE.Mesh(geo, this.groundMat); gm.receiveShadow = true; gm.frustumCulled = false; g.add(gm);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('kind', new THREE.BufferAttribute(kinds, 3)); geo.computeVertexNormals(); const gm = new THREE.Mesh(geo, this.groundMat); gm.receiveShadow = true; gm.frustumCulled = false; g.add(gm);
       // road slabs and edge stones
       const put = (shape, list) => { if (!list.length) return; for (const part of shape) { const im = new THREE.InstancedMesh(part.g, part.m, list.length); im.frustumCulled = false; im.castShadow = !!part.shadow; im.receiveShadow = true; list.forEach((q, i) => { this.o.position.set(q.x, q.y, -q.d); this.o.rotation.set(0, q.r || 0, 0); this.o.scale.setScalar(q.s || 1); this.o.scale.x *= q.w || 1; this.o.updateMatrix(); im.setMatrixAt(i, this.o.matrix); if (q.c !== undefined && part.tint) im.setColorAt(i, a.set(q.c)); }); g.add(im); } };
       this.o ??= new THREE.Object3D();
-      const slabs = [], edges = [], sets = {};
+      const slabs = [[], [], []], edges = [], sets = {};
       for (let i = 0; i < CH / 2; i++) {
-        const d = d0 + i * 2 + 1, L = LANDS[this.pickLand(d, i)]; if (two) edges.push({ x: 0, y: 0.13, d, r: d, s: 0.3, c: 0xffffff }); slabs.push({ x: 0, y: 0, d, w: WIDE, c: L.road[(i + c * 20) & 1] });
+        const d = d0 + i * 2 + 1, land = this.pickLand(d, i), L = LANDS[land]; if (two) edges.push({ x: 0, y: 0.13, d, r: d, s: 0.3, c: 0xffffff }); slabs[land].push({ x: 0, y: 0, d, w: WIDE, c: L.road[(i + c * 20) & 1] });
         for (const s of [-1, 1]) edges.push({ x: s * 3.95 * WIDE, y: 0.12, d: d + rnd(d * s) * 0.4, r: rnd(d + s) * 3, s: 0.85 + rnd(d * 3 + s) * 0.35, c: L.edge });
       }
-      put(shapes.slab, slabs); put(shapes.edge, edges);
+      slabs.forEach((q, i) => put(shapes['slab' + i], q)); put(shapes.edge, edges);
       // plants
       for (let i = 0; i < 74; i++) {
         const q = d0 * 7.3 + i * 13.7, d = d0 + rnd(q) * CH, land = this.pickLand(d, q), side = rnd(q + 1) < 0.5 ? -1 : 1, big = i < 26, x = side * ((WIDE - 1) * 6 + (big ? 7.6 + rnd(q + 2) ** 1.5 * 34 : 4.9 + rnd(q + 2) ** 1.6 * 16));
@@ -97,19 +114,19 @@ export class World {
     const petals = r => join(...[0, 1, 2, 3, 4].map(i => at(lo, Math.cos(i * 1.257) * r, 0.62, Math.sin(i * 1.257) * r, 0.13, 0.06, 0.13))), stem = at(cyl, 0, 0.3, 0, 0.035, 0.6, 0.035);
     const crown = join(at(lo, 0, 2.9, 0, 1.35, 1.25, 1.35), at(lo, 0.95, 2.4, 0.3, 0.85), at(lo, -0.85, 2.5, -0.3, 0.9), at(lo, 0.1, 3.75, 0.1, 0.85)), trunk = at(cyl, 0, 0.9, 0, 0.24, 1.9, 0.24);
     const spots = join(...[0, 1, 2, 3, 4, 5].map(i => at(lo, Math.cos(i * 1.05) * 1.13, 2.75 + (i % 2) * 0.42, Math.sin(i * 1.05) * (1.13 - (i % 2) * 0.1), 0.22, 0.14, 0.22)), at(lo, 0, 3.52, 0, 0.3, 0.12, 0.3));
-    const shroom = (c, sc) => [P(at(cyl, 0, 1.2, 0, 0.32, 2.5, 0.32), 0xffe9d6), P(at(dome, 0, 2.3, 0, 1.6, 1.25, 1.6), glow(c, 0.35)), P(at(cyl, 0, 2.28, 0, 1.45, 0.08, 1.45), glow(sc, 0.9), false), P(spots, glow(sc, 0.9), false)];
+    const shroom = (c, sc) => [P(at(cyl, 0, 1.2, 0, 0.32, 2.5, 0.32), woody(0xffeedd, { amt: 0.22, bump: 0.04, grad: [0, 2.2, 0.3] })), P(at(dome, 0, 2.3, 0, 1.6, 1.25, 1.6), mat(c, { emissive: c, emissiveIntensity: 0.3, tex: 'stone', ts: 0.3, amt: 0.3, bump: 0.05, roughness: 0.5 })), P(at(cyl, 0, 2.28, 0, 1.45, 0.08, 1.45), glow(sc, 0.9), false), P(spots, glow(sc, 0.9), false)];
     const tiers = join(at(cone, 0, 1.6, 0, 1.45, 1.9, 1.45), at(cone, 0, 2.6, 0, 1.15, 1.7, 1.15), at(cone, 0, 3.6, 0, 0.8, 1.5, 0.8)), caps = join(at(cone, 0, 2.18, 0, 0.98, 0.95, 0.98), at(cone, 0, 3.12, 0, 0.8, 0.85, 0.8), at(cone, 0, 4.08, 0, 0.56, 0.8, 0.56));
-    const gem = new THREE.OctahedronGeometry(1, 0), ice = mat(0x9fe4ff, { emissive: 0x3aa8ff, emissiveIntensity: 0.35, roughness: 0.15, flatShading: true });
+    const gem = new THREE.OctahedronGeometry(1, 0), ice = mat(0x9fe4ff, { emissive: 0x3aa8ff, emissiveIntensity: 0.35, roughness: 0.15, flatShading: true, tex: 'stone', ts: 0.35, amt: 0.3, bump: 0.02 });
     return {
-      slab: [P(slab, mat(0xffffff, { roughness: 0.9 }), false, true)], edge: [P(at(lo, 0, 0, 0, 0.42, 0.3, 0.42), mat(0xffffff, { roughness: 0.9 }), true, true)],
-      tree: [P(trunk, 0x8a5636), P(crown, 0x47b04b)], blossom: [P(trunk, 0x7a4a3a), P(crown, 0xff8fb0)], bush: [P(join(at(lo, 0, 0.4, 0, 0.75, 0.6, 0.7), at(lo, 0.6, 0.3, 0.2, 0.5), at(lo, -0.55, 0.32, 0.1, 0.52)), 0x2f9a55)],
+      slab0: [P(slab, mat(0xffffff, { roughness: 0.92, tex: 'cobble', ts: 0.3, amt: 0.36, bump: 0.09 }), false, true)], slab1: [P(slab, planky(0xffffff, { ts: 0.42, amt: 0.5 }), false, true)], slab2: [P(slab, mat(0xffffff, { roughness: 0.32, tex: 'stone', ts: 0.22, amt: 0.26, bump: 0.05 }), false, true)], edge: [P(at(lo, 0, 0, 0, 0.42, 0.3, 0.42), rocky(0xffffff, { ts: 0.8, amt: 0.3, bump: 0.06 }), true, true)],
+      tree: [P(trunk, woody(0xa86c46)), P(crown, leafy(0x5cc955, { grad: [1.4, 3.9, 0.42] }))], blossom: [P(trunk, woody(0x935c48)), P(crown, leafy(0xffabc6, { amt: 0.26, grad: [1.4, 3.9, 0.28] }))], bush: [P(join(at(lo, 0, 0.4, 0, 0.75, 0.6, 0.7), at(lo, 0.6, 0.3, 0.2, 0.5), at(lo, -0.55, 0.32, 0.1, 0.52)), leafy(0x38a95e, { ts: 0.7, grad: [-0.1, 0.8, 0.4] }))],
       flower: [P(stem, 0x3b9b45, false), P(petals(0.17), 0xff5d73, false), P(at(lo, 0, 0.65, 0, 0.11), 0xffd23e, false)], flower2: [P(stem, 0x3b9b45, false), P(petals(0.17), 0xffffff, false), P(at(lo, 0, 0.65, 0, 0.11), 0xffb21e, false)], flower3: [P(stem, 0x3b9b45, false), P(petals(0.17), 0x7a5cff, false), P(at(lo, 0, 0.65, 0, 0.11), 0xffe37a, false)],
-      grass: [P(join(...[-0.2, 0, 0.2, 0.1].map((x, i) => at(cone, x, 0.3, i * 0.08, 0.07, 0.6 + i * 0.1, 0.07))), 0x4fb548, false)],
+      grass: [P(join(...[-0.2, 0, 0.2, 0.1].map((x, i) => at(cone, x, 0.3, i * 0.08, 0.07, 0.6 + i * 0.1, 0.07))), mat(0x5fc452, { grad: [0, 0.6, 0.45], tex: 'grass', amt: 0.2, bump: 0 }), false)],
       shroom: shroom(0xff4f8b, 0xffe0f0), shroom2: shroom(0x3f7bff, 0x9ffbe6),
       tiny: [P(at(cyl, 0, 0.2, 0, 0.07, 0.42, 0.07), 0xffe9d6, false), P(at(dome, 0, 0.36, 0, 0.32, 0.28, 0.32), glow(0x4ff0c8, 0.7), false)], orb: [P(at(lo, 0, 0.9, 0, 0.13), glow(0xfff29a, 1.6), false), P(at(cyl, 0, 0.42, 0, 0.025, 0.85, 0.025), 0x3fae9a, false)],
       fern: [P(join(...[0, 1, 2, 3, 4].map(i => at(cone, 0, 0.45, 0, 0.09, 0.95, 0.05).rotateX(0.7).rotateY(i * 1.257))), 0x35c49a, false)],
-      pine: [P(at(cyl, 0, 0.4, 0, 0.24, 0.9, 0.24), 0x7a4f3c), P(tiers, 0x2f8f86), P(caps, 0xffffff, false)], crystal: [P(join(at(gem, 0, 1.3, 0, 0.6, 1.7, 0.6), at(gem, 0.75, 0.7, 0.1, 0.4, 1, 0.4), at(gem, -0.65, 0.6, 0.2, 0.36, 0.9, 0.36)), ice)], crystal2: [P(join(at(gem, 0, 0.3, 0, 0.18, 0.5, 0.18), at(gem, 0.22, 0.2, 0, 0.13, 0.32, 0.13)), ice, false)],
-      snowball: [P(at(lo, 0, 0.12, 0, 0.6, 0.35, 0.5), 0xffffff, false)], berry: [P(at(lo, 0, 0.3, 0, 0.42, 0.36, 0.42), 0x2f8f86, false), P(join(...[0, 1, 2, 3, 4].map(i => at(lo, Math.cos(i * 1.257) * 0.32, 0.45, Math.sin(i * 1.257) * 0.32, 0.1))), 0xff3f5e, false)]
+      pine: [P(at(cyl, 0, 0.4, 0, 0.24, 0.9, 0.24), woody(0x93614a)), P(tiers, leafy(0x37a094, { ts: 0.6, amt: 0.6, grad: [0.6, 4, 0.4] })), P(caps, snowy(0xffffff), false)], crystal: [P(join(at(gem, 0, 1.3, 0, 0.6, 1.7, 0.6), at(gem, 0.75, 0.7, 0.1, 0.4, 1, 0.4), at(gem, -0.65, 0.6, 0.2, 0.36, 0.9, 0.36)), ice)], crystal2: [P(join(at(gem, 0, 0.3, 0, 0.18, 0.5, 0.18), at(gem, 0.22, 0.2, 0, 0.13, 0.32, 0.13)), ice, false)],
+      snowball: [P(at(lo, 0, 0.12, 0, 0.6, 0.35, 0.5), snowy(0xffffff), false)], berry: [P(at(lo, 0, 0.3, 0, 0.42, 0.36, 0.42), leafy(0x37a094, { ts: 0.9 }), false), P(join(...[0, 1, 2, 3, 4].map(i => at(lo, Math.cos(i * 1.257) * 0.32, 0.45, Math.sin(i * 1.257) * 0.32, 0.1))), 0xff3f5e, false)]
     };
   }
 
@@ -120,19 +137,19 @@ export class World {
   star(d, x, y = 1.1) { const m = mesh(starGeo, this.gold ??= mat(0xffc21a, { emissive: 0xff9a00, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.15 }), x, y, 0, 1.15); m.receiveShadow = false; const g = this.add(d, group(m)); g.userData.star = { x, y, m }; return g; }
   log(d) {
     const n = this.land(d), L = LANDS[n], g = new THREE.Group();
-    if (n === 2) [-2.6, -0.9, 0.9, 2.6].forEach((x, i) => g.add(mesh(ball, 0xffffff, x, 0.45, (i % 2) * 0.15, 0.95, 0.62 + (i % 2) * 0.08, 0.7)));
-    else { const b = mesh(cyl, L.log, 0, 0.48, 0, 0.52, 7, 0.52); b.rotation.z = PI / 2; g.add(b); for (const s of [-1, 1]) for (const [r, c] of [[0.44, L.logEnd], [0.3, L.log], [0.18, L.logEnd]]) { const e = mesh(cyl, c, s * (3.5 + (0.5 - r) * 0.06), 0.48, 0, r, 0.06, r); e.rotation.z = PI / 2; g.add(e); }
-      for (const x of [-2.1, 0.6, 2.4]) g.add(mesh(ball, n ? 0x4ff0c8 : 0x6fcb4a, x, 0.92, 0, 0.55, 0.14, 0.42)); }
+    if (n === 2) [-2.6, -0.9, 0.9, 2.6].forEach((x, i) => g.add(mesh(ball, snowy(0xffffff), x, 0.45, (i % 2) * 0.15, 0.95, 0.62 + (i % 2) * 0.08, 0.7)));
+    else { const b = mesh(cyl, woody(L.log, { ts: 0.5 }), 0, 0.48, 0, 0.52, 7, 0.52); b.rotation.z = PI / 2; g.add(b); for (const s of [-1, 1]) for (const [r, c] of [[0.44, L.logEnd], [0.3, L.log], [0.18, L.logEnd]]) { const e = mesh(cyl, c, s * (3.5 + (0.5 - r) * 0.06), 0.48, 0, r, 0.06, r); e.rotation.z = PI / 2; g.add(e); }
+      for (const x of [-2.1, 0.6, 2.4]) g.add(mesh(ball, leafy(n ? 0x4ff0c8 : 0x6fcb4a, { ts: 1.1, bump: 0.05 }), x, 0.92, 0, 0.55, 0.14, 0.42)); }
     g.scale.x = this.W; return this.add(d, g);
   }
   branch(d) {
-    const n = this.land(d), wood = [0x9a5a34, 0x6d3fa0, 0xff6f91][n], leaf = [0x47b04b, 0x2fd3b0, 0xffffff][n], bud = [0xff8fb0, 0xffe27a, 0xff3f5e][n], g = new THREE.Group(), vines = [];
+    const n = this.land(d), wood = woody([0xb06c42, 0x8050b8, 0xff7f9d][n]), leaf = n === 2 ? snowy(0xffffff) : leafy([0x52bd4e, 0x35dcb8][n], { ts: 0.8, bump: 0.08 }), bud = [0xff8fb0, 0xffe27a, 0xff3f5e][n], g = new THREE.Group(), vines = [];
     for (const s of [-1, 1]) g.add(mesh(cyl, wood, s * 4.3, 1.4, 0, 0.32, 3.2, 0.32), mesh(ball, leaf, s * 4.3, 3.2, 0, 1.05, 0.85, 0.9)); const beam = mesh(cyl, wood, 0, 2.95, 0, 0.27, 8.6, 0.27); beam.rotation.z = PI / 2; g.add(beam);
     for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.86, v = new THREE.Group(); v.position.set(x, 2.95, 0); const len = 0.75 + (i % 3) * 0.13; v.add(mesh(ball, leaf, 0, -0.05, 0, 0.6, 0.42, 0.5), mesh(cyl, leaf, 0, -len / 2, 0, 0.09, len, 0.09), mesh(ball, bud, 0, -len, 0, 0.24)); g.add(v); vines.push(v); }
     g.scale.x = this.W; g.userData.tick = (dt, t) => vines.forEach((v, i) => { v.rotation.x = Math.sin(t * 1.8 + i) * 0.09; }); return this.add(d, g);
   }
   rock(d, free, x0 = 0, size = 1) {
-    const n = this.land(d), c = [0x9aa3b5, 0x9d8cf0, 0xa8d4f2][n], g = new THREE.Group(), b = group(mesh(ball, c, 0, 1.25, 0, 1.75, 1.5, 1.25), mesh(ball, c, -1.05, 0.7, 0.35, 0.95, 0.8, 0.85), mesh(ball, c, 1.1, 0.6, 0.3, 0.85, 0.7, 0.8), mesh(ball, [0x6fcb4a, 0x4ff0c8, 0xffffff][n], 0, 2.35, -0.05, 1.15, 0.5, 0.95));
+    const n = this.land(d), c = rocky([0xaab3c5, 0xab9bf8, 0xb4def9][n]), g = new THREE.Group(), b = group(mesh(ball, c, 0, 1.25, 0, 1.75, 1.5, 1.25), mesh(ball, c, -1.05, 0.7, 0.35, 0.95, 0.8, 0.85), mesh(ball, c, 1.1, 0.6, 0.3, 0.85, 0.7, 0.8), mesh(ball, n === 2 ? snowy(0xffffff) : leafy([0x6fcb4a, 0x4ff0c8][n], { ts: 0.9, bump: 0.07 }), 0, 2.35, -0.05, 1.15, 0.5, 0.95));
     b.position.x = -free * 1.45; for (const s of [-1, 1]) { b.add(mesh(ball, 0xffffff, s * 0.5, 1.6, 1.0, 0.27, 0.3, 0.2), mesh(ball, 0x2a1a2e, s * 0.5 + free * 0.09, 1.58, 1.17, 0.13, 0.16, 0.08), mesh(ball, 0xff9aa2, s * 0.95, 1.2, 1.02, 0.18, 0.12, 0.1)); } const m = mesh(new THREE.TorusGeometry(0.24, 0.06, 8, 16, PI), 0x2a1a2e, 0, 1.28, 1.24); m.rotation.z = PI; b.add(m); g.add(b);
     const ar = this.arrows ??= new THREE.ShapeGeometry(new THREE.Shape([[-0.7, 0], [0, 0.9], [0.7, 0], [0.7, -0.55], [0, 0.35], [-0.7, -0.55]].map(p => new THREE.Vector2(...p)))).rotateX(-PI / 2), am = [];
     for (let i = 0; i < 3; i++) { const a = mesh(ar, bendy(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })), free * 2.1, 0.2, 4.2 - i * 1.7); a.castShadow = a.receiveShadow = false; g.add(a); am.push(a); }
@@ -141,21 +158,21 @@ export class World {
   gate(d, two) { // with two players each opens a door of their own
     const W = this.W;
     const n = this.land(d), c = [0xff6f61, 0x7a5cff, 0x2f86e8][n], g = new THREE.Group(), doors = [];
-    for (const s of [-1, 1]) { g.add(mesh(cyl, 0xfff3dc, s * 4.05 * W, 2.1, 0, 0.62, 4.4, 0.62), mesh(cyl, c, s * 4.05 * W, 0.25, 0, 0.8, 0.5, 0.8), mesh(cone, c, s * 4.05 * W, 5.2, 0, 1.0, 1.7, 1.0), mesh(ball, 0xffc928, s * 4.05 * W, 6.1, 0, 0.2)); const h = new THREE.Group(); h.position.set(s * 3.5 * W, 0, 0); h.scale.x = W; for (let i = 0; i < 4; i++) h.add(mesh(new THREE.BoxGeometry(0.8, 3.5 + Math.sin((i + 0.6) / 4 * 1.4) * 0.9, 0.24), i % 2 ? c : 0xffc928, -s * (0.43 + i * 0.87), 1.85 + Math.sin((i + 0.6) / 4 * 1.4) * 0.45, 0)); h.add(mesh(new THREE.BoxGeometry(3.3, 0.24, 0.34), 0xfff3dc, -s * 1.72, 1.1, 0)); g.add(h); doors.push([h, s]); }
+    for (const s of [-1, 1]) { g.add(mesh(cyl, mat(0xfff3dc, { tex: 'cobble', ts: 0.32, amt: 0.26, bump: 0.05 }), s * 4.05 * W, 2.1, 0, 0.62, 4.4, 0.62), mesh(cyl, c, s * 4.05 * W, 0.25, 0, 0.8, 0.5, 0.8), mesh(cone, mat(c, { tex: 'scale', ts: 0.3, amt: 0.35, bump: 0.06 }), s * 4.05 * W, 5.2, 0, 1.0, 1.7, 1.0), mesh(ball, 0xffc928, s * 4.05 * W, 6.1, 0, 0.2)); const h = new THREE.Group(); h.position.set(s * 3.5 * W, 0, 0); h.scale.x = W; for (let i = 0; i < 4; i++) h.add(mesh(new THREE.BoxGeometry(0.8, 3.5 + Math.sin((i + 0.6) / 4 * 1.4) * 0.9, 0.24), woody(i % 2 ? c : 0xffc928, { amt: 0.3, bump: 0.05 }), -s * (0.43 + i * 0.87), 1.85 + Math.sin((i + 0.6) / 4 * 1.4) * 0.45, 0)); h.add(mesh(new THREE.BoxGeometry(3.3, 0.24, 0.34), 0xfff3dc, -s * 1.72, 1.1, 0)); g.add(h); doors.push([h, s]); }
     const locks = (two ? [-1, 1] : [0]).map(s => { const l = mesh(starGeo, this.gold ?? 0xffc21a, s * 2.85, 2.6, 0.3, two ? 1.9 : 2.3); g.add(l); return l; }), k0 = [0, 0], u = g.userData; u.open = [false, false];
     u.tick = (dt, t) => { doors.forEach(([h, s], i) => { if (u.open[two ? i : 0]) k0[i] = Math.min(1, k0[i] + dt * 1.5); h.rotation.y = s * ease(k0[i]) * 1.75; }); locks.forEach((l, i) => { const k = ease(k0[i]); l.scale.setScalar((two ? 1.9 : 2.3) * (1 - k) + 0.001); l.rotation.z = Math.sin(t * 2) * 0.15 + k * 5; }); }; return this.add(d, g);
   }
   cloud(d) {
-    const g = new THREE.Group(), b = new THREE.Group(), puffs = []; b.position.y = 2; g.add(b); const m = mat(0x7f86ad, { roughness: 1 }), m2 = mat(0x9ba3c9, { roughness: 1 });
+    const g = new THREE.Group(), b = new THREE.Group(), puffs = []; b.position.y = 2; g.add(b); const m = mat(0x868db6, { roughness: 1, tex: 'mist', ts: 0.28, amt: 0.3, bump: 0.25 }), m2 = mat(0xa2aad0, { roughness: 1, tex: 'mist', ts: 0.28, amt: 0.3, bump: 0.25 });
     [[0, 0.2, 0, 1.7], [-1.7, -0.2, 0, 1.25], [1.7, -0.2, 0, 1.25], [-0.9, 1.05, -0.2, 1.15], [0.95, 1.1, -0.2, 1.05], [-2.9, -0.5, 0, 0.8], [2.9, -0.5, 0, 0.8]].forEach((p, i) => { const o = mesh(ball, i % 2 ? m2 : m, p[0], p[1], p[2], p[3]); b.add(o); puffs.push([o, p]); });
     for (const s of [-1, 1]) { b.add(mesh(ball, 0xffffff, s * 0.55, 0.4, 1.52, 0.32, 0.36, 0.2), mesh(ball, 0x2a1a2e, s * 0.5, 0.36, 1.7, 0.15, 0.18, 0.09)); const br = mesh(new THREE.BoxGeometry(0.65, 0.14, 0.14), 0x3b3f63, s * 0.55, 0.86, 1.68); br.rotation.z = s * 0.35; b.add(br); } const mo = mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16, PI), 0x3b3f63, 0, -0.35, 1.68); b.add(mo);
     const u = g.userData; g.scale.setScalar(this.W > 1 ? 1.2 : 1); u.push = 0; u.gone = 0; u.tick = (dt, t) => { if (u.blown) u.gone = Math.min(1, u.gone + dt * 0.9); const k = u.gone, p = u.push; b.position.set(Math.sin(t * 40) * p * 0.12, 2 + Math.sin(t * 1.6) * 0.15 + k * k * 16, -p * 0.8 - k * k * 26); b.scale.setScalar(Math.max(0.001, 1 - p * 0.22 - k * 0.7)); b.rotation.z = k * 2; puffs.forEach(([o, q], i) => o.scale.setScalar(q[3] * (1 + Math.sin(t * 2 + i * 1.7) * 0.05))); }; return this.add(d, g);
   }
   bear(d) {
-    const g = new THREE.Group(), f = mat(0x9b6240, { roughness: 1 }), l = mat(0xe9bd8c, { roughness: 1 }), body = mesh(ball, f, 0, 1.0, 0, 1.75, 1.2, 1.3), head = new THREE.Group(); head.position.set(-1.55, 0.85, 0.75);
+    const g = new THREE.Group(), f = furry(0xab6f4a, { amt: 0.42, ts: 0.6, bump: 0.06 }), l = furry(0xf0c696), body = mesh(ball, f, 0, 1.0, 0, 1.75, 1.2, 1.3), head = new THREE.Group(); head.position.set(-1.55, 0.85, 0.75);
     head.add(mesh(ball, f, 0, 0, 0, 0.85, 0.75, 0.78), mesh(ball, l, 0, -0.15, 0.62, 0.42, 0.3, 0.3), mesh(ball, 0x2a1a2e, 0, 0, 0.9, 0.14, 0.1, 0.08)); const lids = [], eyes = [];
     for (const s of [-1, 1]) { head.add(mesh(ball, f, s * 0.6, 0.62, -0.05, 0.28, 0.28, 0.16), mesh(ball, l, s * 0.6, 0.62, 0.08, 0.16, 0.16, 0.08)); const lid = mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 12, PI), 0x2a1a2e, s * 0.33, 0.16, 0.71); lid.rotation.z = PI; head.add(lid); lids.push(lid); const e = mesh(ball, 0x2a1a2e, s * 0.33, 0.17, 0.72, 0.11, 0.13, 0.06); head.add(e); eyes.push(e); }
-    g.add(body, head, mesh(ball, f, -0.6, 0.3, 1.2, 0.75, 0.32, 0.4), mesh(ball, f, 1.2, 0.35, 0.9, 0.6, 0.4, 0.6)); const cap = mesh(cone, 0x3f7bff, 0.15, 0.95, -0.05, 0.5, 1, 0.5); cap.rotation.z = -0.5; head.add(cap, mesh(ball, 0xffffff, 0.42, 1.42, -0.05, 0.17));
+    g.add(body, head, mesh(ball, f, -0.6, 0.3, 1.2, 0.75, 0.32, 0.4), mesh(ball, f, 1.2, 0.35, 0.9, 0.6, 0.4, 0.6)); const cap = mesh(cone, mat(0x3f7bff, { tex: 'knit', ts: 0.8, amt: 0.4, bump: 0.03 }), 0.15, 0.95, -0.05, 0.5, 1, 0.5); cap.rotation.z = -0.5; head.add(cap, mesh(ball, 0xffffff, 0.42, 1.42, -0.05, 0.17));
     const zs = [0, 1, 2].map(i => { const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.zTex ??= letter('z'), transparent: true, fog: false })); g.add(z); return z; }); g.position.x = 0; const all = new THREE.Group(); while (g.children.length) all.add(g.children[0]); all.position.set(5.5 * this.W - (this.W > 1 ? 0.3 : 0), 0.1, 0); all.rotation.y = -0.75; g.add(all);
     const u = g.userData; u.stir = 0; u.tick = (dt, t) => { const s = u.stir; body.scale.y = 1.2 + Math.sin(t * 1.7) * 0.07; head.position.y = 0.85 + Math.sin(t * 1.7 - 0.5) * 0.04 + s * 0.6; head.rotation.z = Math.sin(t * 9) * 0.1 * s; eyes.forEach(e => e.visible = s > 0.55); lids.forEach(e => e.visible = s <= 0.55); zs.forEach((z, i) => { const k = (t * 0.35 + i / 3) % 1; z.position.set(-1.2 + k * 1.3, 2 + k * 2.6, 0.7); z.scale.setScalar(0.4 + k * 0.7); z.material.opacity = Math.sin(k * PI) * (1 - s); }); }; return this.add(d, g);
   }
@@ -170,8 +187,8 @@ export class World {
     u.pick = sides.map(() => -1); u.open = sides.map(() => -1); u.gone = sides.map(() => false);
     const sets = sides.map(cx => [0xf0445a, 0xffa51f, 0x2f86e8].map((c, i) => {
       const q = new THREE.Group(), lid = new THREE.Group(), half = this.lidGeo ??= new THREE.CylinderGeometry(0.55, 0.55, 1.5, 20, 1, false, 0, PI).rotateZ(PI / 2); q.position.set(cx + (i - 1) * gap, 0.1, 0); q.scale.setScalar(size);
-      q.add(mesh(new RoundBox(1.5, 0.8, 1.1, 0.1), c, 0, 0.45, 0), mesh(ball, glow, 0, 0.8, 0, 0.6, 0.12, 0.42)); for (const x of [-0.52, 0.52]) q.add(mesh(new THREE.BoxGeometry(0.16, 0.84, 1.16), gold, x, 0.45, 0));
-      lid.position.set(0, 0.86, -0.55); const top = mesh(half, c, 0, 0, 0.55); lid.add(top); for (const x of [-0.52, 0.52]) { const b = mesh(half, gold, x, 0, 0.55, 0.11, 1.07, 1.07); lid.add(b); } lid.add(mesh(new RoundBox(0.36, 0.4, 0.14, 0.08), gold, 0, -0.04, 1.12)); q.add(lid); g.add(q); return { q, lid, k: 0, y: 0 };
+      const wood = planky(c, { ts: 0.75, amt: 0.42 }); q.add(mesh(new RoundBox(1.5, 0.8, 1.1, 0.1), wood, 0, 0.45, 0), mesh(ball, glow, 0, 0.8, 0, 0.6, 0.12, 0.42)); for (const x of [-0.52, 0.52]) q.add(mesh(new THREE.BoxGeometry(0.16, 0.84, 1.16), gold, x, 0.45, 0));
+      lid.position.set(0, 0.86, -0.55); const top = mesh(half, wood, 0, 0, 0.55); lid.add(top); for (const x of [-0.52, 0.52]) { const b = mesh(half, gold, x, 0, 0.55, 0.11, 1.07, 1.07); lid.add(b); } lid.add(mesh(new RoundBox(0.36, 0.4, 0.14, 0.08), gold, 0, -0.04, 1.12)); q.add(lid); g.add(q); return { q, lid, k: 0, y: 0 };
     }));
     u.tick = (dt, t) => sets.forEach((set, n) => set.forEach((c, i) => {
       const on = u.pick[n] === i; c.k += ((u.open[n] === i ? 1 : 0) - c.k) * (1 - Math.exp(-dt * 9)); c.y += ((u.gone[n] ? -3 : 0) - c.y) * (1 - Math.exp(-dt * 5));
@@ -180,7 +197,7 @@ export class World {
   }
   // Grumble, the boss: big, grumpy and silly rather than frightening. Low walls to duck behind, tall rocks to stand behind.
   grumble() {
-    const g = new THREE.Group(), f = mat(0x8a4fd6, { roughness: 0.95 }), f2 = mat(0xb57bf0, { roughness: 0.95 }), dark = mat(0x2a1a2e, { roughness: 0.3 }), white = mat(0xffffff, { roughness: 0.4 }), horn = mat(0xffd98a), u = g.userData, b = new THREE.Group(); g.add(b);
+    const g = new THREE.Group(), f = furry(0x965ae2, { ts: 0.42, amt: 0.5, bump: 0.09 }), f2 = furry(0xc088f8, { ts: 0.42, amt: 0.42, bump: 0.08 }), dark = mat(0x2a1a2e, { roughness: 0.3 }), white = mat(0xffffff, { roughness: 0.4 }), horn = mat(0xffd98a, { tex: 'grain', ts: 0.8, amt: 0.35, bump: 0.05 }), u = g.userData, b = new THREE.Group(); g.add(b);
     b.add(mesh(ball, f, 0, 2.5, 0, 2.35, 2.5, 2.0), mesh(ball, f2, 0, 1.8, 0.75, 1.55, 1.5, 1.4)); for (let i = 0; i < 9; i++) { const a = i / 8 * PI; b.add(mesh(cone, i % 2 ? f2 : f, Math.cos(a) * 1.7, 3.1 + Math.sin(a) * 1.85, 0, 0.5, 0.95, 0.5)); b.children.at(-1).rotation.z = a - PI / 2; }
     for (const s of [-1, 1]) { const h = mesh(cone, horn, s * 1.35, 5.0, 0.1, 0.4, 1.35, 0.4); h.rotation.z = -s * 0.5; b.add(h, mesh(ball, white, s * 0.68, 3.55, 1.6, 0.56, 0.62, 0.35), mesh(ball, mat(0xff8fb0), s * 1.45, 2.85, 1.45, 0.32, 0.22, 0.2), mesh(ball, 0xffc928, s * 1.0, 0.25, 0.6, 0.8, 0.4, 1.0)); }
     const pupils = [-1, 1].map(s => { const p = mesh(ball, dark, s * 0.6, 3.5, 1.92, 0.24, 0.29, 0.12); b.add(p); return p; }), brows = [-1, 1].map(s => { const p = mesh(new RoundBox(1.1, 0.26, 0.26, 0.1), dark, s * 0.7, 4.25, 1.75); b.add(p); return [p, s]; }), mouth = mesh(ball, 0x5a1238, 0, 2.55, 1.88, 0.75, 0.25, 0.25); b.add(mouth, mesh(new RoundBox(0.3, 0.34, 0.14, 0.06), white, -0.3, 2.72, 2.08), mesh(new RoundBox(0.3, 0.34, 0.14, 0.06), white, 0.32, 2.72, 2.08));
@@ -194,7 +211,7 @@ export class World {
     return g;
   }
   boss(d, stand, sides, gap, size) {
-    const g = new THREE.Group(), b = this.grumble(), u = g.userData, cover = new THREE.Group(), n = this.land(d), ice = [0x6fcb4a, 0x4ff0c8, 0x8fd8fb][n], rock = [0x9aa3b5, 0x9d8cf0, 0xa8c4ea][n], cap = 0xffffff; g.add(b, cover); u.b = b.userData; u.len = 16;
+    const g = new THREE.Group(), b = this.grumble(), u = g.userData, cover = new THREE.Group(), n = this.land(d), ice = mat([0x6fcb4a, 0x4ff0c8, 0x9adffd][n], { roughness: 0.3, tex: 'stone', ts: 0.45, amt: 0.28, bump: 0.04 }), rock = rocky([0xaab3c5, 0xab9bf8, 0xb4d0f4][n]), cap = snowy(0xffffff); g.add(b, cover); u.b = b.userData; u.len = 16;
     for (const cx of sides) {
       for (let i = 0; i < 3; i++) cover.add(mesh(new RoundBox(0.72 * size * 1.0, 0.62, 0.6, 0.12), ice, cx + (i - 1) * 0.7 * size, 0.42, stand - 2.3), i < 2 ? mesh(new RoundBox(0.72 * size, 0.5, 0.56, 0.12), cap, cx + (i - 0.5) * 0.7 * size, 0.95, stand - 2.3) : new THREE.Group());
       for (const s of [-1, 1]) cover.add(mesh(ball, rock, cx + s * gap, 1.35, stand - 2.5, 0.88 * size, 1.75, 0.75), mesh(ball, cap, cx + s * gap, 2.75, stand - 2.5, 0.62 * size, 0.42, 0.55));
@@ -241,7 +258,7 @@ export class World {
     const [l, n, k] = this.landAt(dist), A = LANDS[l], B = LANDS[n], mix = q => this.tmp.set(A[q]).lerp(this.tmp2.set(B[q]), k), num = q => lerp(A[q], B[q], k); this.tmp ??= C(0); this.tmp2 ??= C(0);
     this.skyU.top.value.copy(mix('top')); this.skyU.low.value.copy(mix('low')); this.scene.fog.color.copy(this.tmp); this.skyU.sun.value.copy(mix('sun')); this.sun.color.copy(this.tmp); this.sun.intensity = num('sunI'); this.skyU.star.value = num('star'); this.skyU.t.value = t;
     this.hemi.color.copy(mix('sky')); this.hemi.groundColor.copy(mix('gnd')); this.hemi.intensity = num('hemi');
-    this.hills.forEach((h, i) => { h.material.color.copy(mix('hill')).lerp(this.scene.fog.color, i ? 0.35 : 0.62); h.rotation.y = -Math.sin(dist * 0.017) * 0.12; }); this.clouds.forEach((c, i) => { c.position.x += dt * 0.6; if (c.position.x > 230) c.position.x = -230; }); this.cloudMat.color.copy(mix('low')).lerp(this.tmp2.set(0xffffff), 0.6);
+    this.haze.value.copy(this.scene.fog.color); this.hills.forEach((h, i) => { h.material.color.copy(mix('hill')).lerp(this.scene.fog.color, i ? 0.12 : 0.36); h.rotation.y = -Math.sin(dist * 0.017) * 0.12; }); this.clouds.forEach((c, i) => { c.position.x += dt * 0.6; if (c.position.x > 230) c.position.x = -230; }); this.cloudMat.color.copy(mix('low')).lerp(this.tmp2.set(0xffffff), 0.6);
     this.bits.forEach((b, i) => { if (b.life > 0) { b.life -= dt; b.v.y -= 9 * dt; b.v.multiplyScalar(1 - dt * 1.3); b.p.addScaledVector(b.v, dt); this.co.position.copy(b.p); this.co.rotation.set(t * 5 + b.r, t * 4 + i, b.r); this.co.scale.setScalar(clamp(b.life * 2)); } else this.co.scale.setScalar(0); this.co.updateMatrix(); this.conf.setMatrixAt(i, this.co.matrix); }); this.conf.instanceMatrix.needsUpdate = true;
     // camera
     const tall = this.cam.aspect < 1 ? 1.5 : 1, g = 1 - Math.exp(-dt * 3.2), V2 = { run: [0, 4.3, 7.6, 0, 1.7, -7], face: [0, 2.3, 6.4, 0, 1.55, 0], title: [-1.2, 1.9, 6.4, -1.75, 1.7, 0], party: [0, 3.3, 9.8, 0, 2.4, 0], boss: [0, 4.9, 9.2, 0, 2.7, -9], boss2: [0, 6.0, 11.6, 0, 2.0, -9], tiptoe: [-2.0, 3.0, 6.4, 1.4, 1.1, -5], pick: [0, 2.0, 7.6, 0, 0.75, 0], run2: [0, 5.4, 10.4, 0, 1.2, -7], face2: [0, 3.3, 9.4, 0, 1.4, 0] }[o.shot || 'run'];
@@ -249,8 +266,8 @@ export class World {
     const f = 52 + (o.speed || 0) * 0.9; this.cam.fov += (f - this.cam.fov) * g; this.cam.updateProjectionMatrix(); this.cam.position.copy(this.camPos); this.cam.lookAt(this.camAt);
     this.dome.position.copy(this.camPos);
     if (!this.still) this.gl.render(this.scene, this.cam);
-    // quietly lower the resolution on slower laptops
-    if (dt < 0.2) this.avg = (this.avg || 0.017) * 0.98 + dt * 0.02; if (t > 5 && this.avg > 0.029 && this.ratio > 0.7 && t - (this.cutAt || 0) > 3) { this.ratio *= 0.8; this.gl.setPixelRatio(this.ratio); this.size(); this.cutAt = t; if (this.ratio < 1) this.gl.shadowMap.autoUpdate = true; }
+    // on slower laptops, quietly drop the bumps first, then the resolution
+    if (dt < 0.2) this.avg = (this.avg || 0.017) * 0.98 + dt * 0.02; if (t > 5 && this.avg > 0.026 && fine.value) { fine.value = 0; this.cutAt = t; this.avg = 0.02; } else if (t > 5 && this.avg > 0.029 && this.ratio > 0.7 && t - (this.cutAt || 0) > 3) { this.ratio *= 0.8; this.gl.setPixelRatio(this.ratio); this.size(); this.cutAt = t; if (this.ratio < 1) this.gl.shadowMap.autoUpdate = true; }
   }
 
   // a small picture of each character for the chooser
@@ -266,3 +283,23 @@ export class World {
   }
 }
 function letter(ch) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = '900 120px "Baloo 2", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#3a2a6b'; x.fillStyle = '#fff'; x.strokeText(ch, 64, 60); x.fillText(ch, 64, 60); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+// The ground: grass, moss or snow, blended where one land meets the next, with broad patches so it never looks repeated.
+function earth() {
+  return bendy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), s => {
+    Object.assign(s.uniforms, { uFine: fine, tA: { value: sheet[0] }, tB: { value: sheet[1] }, tC: { value: sheet[2] } });
+    s.vertexShader = 'attribute vec3 kind; varying vec3 vKind; varying vec2 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind=kind; vG=position.xz;');
+    s.fragmentShader = 'varying vec3 vKind; varying vec2 vG; uniform sampler2D tA,tB,tC; uniform float uFine; float high; vec2 rise;\n' + s.fragmentShader.replace('void main() {', BUMP + 'void main() {').replace('#include <color_fragment>', `#include <color_fragment>
+      vec4 g1=texture2D(tB,vG*.2),g2=texture2D(tB,vG.yx*.071+.3); vec2 gx=dFdx(vG)*.2,gy=dFdy(vG)*.2; float moss=vKind.y>0.?textureGrad(tA,vG*.17,gx,gy).a*.7+g2.r*.3:0., wide=texture2D(tC,vG*.016).a;
+      high=dot(vKind,vec3(g1.r*.65+g2.r*.35,moss,g1.g*.5+g2.g*.5)); float k=dot(vKind,vec3(.6,.6,.2));
+      rise=vec2(0.); if(uFine>.5&&dot(gx,gx)+dot(gy,gy)<.0006){vec4 ex=textureGrad(tB,vG*.2+gx,gx,gy)-g1,ey=textureGrad(tB,vG*.2+gy,gx,gy)-g1; rise=vec2(dot(vKind,vec3(ex.r,ex.r,ex.g)),dot(vKind,vec3(ey.r,ey.r,ey.g)));}
+      diffuseColor.rgb*=(1.+(high-.5)*2.*k)*(.84+wide*.34);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(normal,rise,dot(vKind,vec3(.1,.12,.2)));');
+  }, 'earth');
+}
+// Clouds in the sky: lit from above, soft and mottled, tinted by the land.
+function puffy() {
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  m.onBeforeCompile = s => { s.uniforms.tC = { value: sheet[2] }; s.vertexShader = 'varying vec3 vN,vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vN=normal; vP=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = 'varying vec3 vN,vP; uniform sampler2D tC;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float w=texture2D(tC,vP.xy*.021).a; diffuseColor.rgb*=.8+.2*smoothstep(-.7,.6,vN.y+(w-.5)*1.1); diffuseColor.rgb+=.1*w;'); };
+  m.customProgramCacheKey = () => 'puffy'; return m;
+}

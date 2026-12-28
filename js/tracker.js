@@ -5,7 +5,7 @@ export class Tracker {
     return this.loading ??= new Promise((ok, no) => {
       const w = this.worker = new Worker(new URL('./pose-worker.js', import.meta.url));
       w.onmessage = ({ data }) => {
-        if (data.ready) ok();
+        if (data.ready) { this.gpu = data.gpu; ok(); }
         else if (data.error) no(new Error(data.error));
         else if (data.people) {
           this.busy = false; this.people = data.people;
@@ -27,9 +27,9 @@ export class Tracker {
         this.busy = true; lastT = video.currentTime;
         try {
           const h = 288, w = Math.round(h * video.videoWidth / video.videoHeight);
-          const frame = await createImageBitmap(video, { resizeWidth: w, resizeHeight: h });
+          const frame = await createImageBitmap(video, { resizeWidth: w, resizeHeight: h }).catch(() => createImageBitmap(video)); // full size if this browser cannot shrink it
           this.worker.postMessage({ frame, t: performance.now() }, [frame]);
-        } catch (e) { this.busy = false; }
+        } catch (e) { if (!this.busyWarned) { this.busyWarned = true; console.warn('Camera frame skipped', e); } this.busy = false; }
       }
       requestAnimationFrame(tick);
     };

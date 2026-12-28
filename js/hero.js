@@ -1,5 +1,5 @@
 // The six characters. Built facing the player; turned round to run up the road.
-import { THREE, mat, mesh, ball, cone, cyl, pill, group, RoundBox, clamp } from './kit.js';
+import { THREE, mat, furry, mesh, ball, cone, cyl, pill, group, RoundBox, clamp } from './kit.js';
 const PI = Math.PI;
 // arm = [upper angle, forearm angle], measured outward from hanging straight down. leg = [spread, lift] for left then right.
 export const POSES = {
@@ -25,7 +25,7 @@ export class Hero {
   constructor(c = CAST[0]) {
     this.c = c; const kind = c.kind, dino = kind === 'dino', bot = kind === 'robot';
     const g = this.root = new THREE.Group(), b = this.body = new THREE.Group(); g.add(b);
-    const sk = mat(c.skin, { roughness: bot ? 0.35 : 0.62 }), be = mat(c.belly), sp = mat(c.trim, { roughness: 0.5 }), li = mat(c.limb ?? c.skin, { roughness: bot ? 0.35 : 0.62 }), dark = mat(0x2a1a2e, { roughness: 0.25 }), white = mat(0xffffff, { roughness: 0.3 });
+    const hide = q => bot ? mat(q, { roughness: 0.3, metalness: 0.25, tex: 'metal', ts: 0.55, amt: 0.3, bump: 0.02 }) : dino ? mat(q, { roughness: 0.6, tex: 'scale', ts: 0.62, amt: 0.13, bump: 0.012 }) : furry(q), sk = hide(c.skin), be = bot ? mat(c.belly) : dino ? mat(c.belly, { tex: 'grain', ts: 1.1, amt: 0.14, bump: 0.02 }) : furry(c.belly, { amt: 0.22 }), sp = mat(c.trim, { roughness: 0.5 }), li = hide(c.limb ?? c.skin), dark = mat(0x2a1a2e, { roughness: 0.25 }), white = mat(0xffffff, { roughness: 0.3 });
     if (bot) { b.add(mesh(new RoundBox(1.12, 1.1, 0.92), sk, 0, 1.0, 0), mesh(new RoundBox(0.72, 0.52, 0.2), be, 0, 1.0, 0.42)); [-0.2, 0, 0.2].forEach((x, i) => b.add(mesh(ball, mat(RAINBOW[i], { emissive: RAINBOW[i], emissiveIntensity: 0.4 }), x, 1.02, 0.54, 0.075))); }
     else b.add(mesh(ball, sk, 0, 0.98, 0, 0.6, 0.66, 0.54), mesh(ball, be, 0, 0.94, 0.13, 0.47, 0.54, 0.46));
     const h = this.head = new THREE.Group(); h.position.set(0, 1.62, 0.04); b.add(h); this.eyes = []; this.flop = [];
@@ -68,7 +68,7 @@ export class Hero {
     });
     if (bot) for (const s of [-1, 1]) b.add(mesh(cyl, sp, s * 0.24, 1.05, -0.56, 0.18, 0.62, 0.18), mesh(cone, white, s * 0.24, 1.48, -0.56, 0.18, 0.26, 0.18));
     // scarf
-    const sc = mat(c.scarf, { roughness: 0.9 }), ring = mesh(new THREE.TorusGeometry(0.38, 0.12, 12, 28), sc, 0, 1.52, 0.02); ring.rotation.x = PI / 2; b.add(ring);
+    const sc = mat(c.scarf, { roughness: 0.95, tex: 'knit', ts: 1.3, amt: 0.5, bump: 0.02 }), ring = mesh(new THREE.TorusGeometry(0.38, 0.12, 12, 28), sc, 0, 1.52, 0.02); ring.rotation.x = PI / 2; b.add(ring);
     this.scarf = []; at = b;
     for (let i = 0; i < 3; i++) { const t = new THREE.Group(); t.position.set(i ? 0 : 0.2, i ? 0 : 1.54, i ? -0.3 : -0.34); t.add(mesh(new THREE.BoxGeometry(0.24, 0.07, 0.32), sc, 0, 0, -0.15)); at.add(t); at = t; this.scarf.push(t); }
     // arms and legs
