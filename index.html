@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Roar Road</title>
+<meta name="claude:search" content="A 3D movement game for young children, played with a laptop camera and microphone. The child runs on the spot, jumps, ducks, steps left and right, flaps their arms to fly, spins to change character, picks one of three treasure chests to win powers or extra hearts for the boss fight, copies poses, throws snowballs at a silly boss, roars and tiptoes quietly to guide a character (a dinosaur, bunny, cat, unicorn, robot or panda) along a road through a blossom valley, glowing woods and snowy peaks. One child can play alone, or two people can race side by side on the same camera. An active body-tracking exercise game, or exergame, in the style of an endless runner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Lilita+One&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2b1c4d;--paper:#fffaf0;--hot:#ff5a36;--sun:#ffc21a;--sea:#1d6fe0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f2;color:var(--ink);font:600 18px/1.35 "Baloo 2",ui-rounded,"Trebuchet MS",sans-serif;user-select:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--sea);outline-offset:3px}
+h1,h2,.word{font-family:"Lilita One","Baloo 2",sans-serif;font-weight:400;margin:0;line-height:1}
+.big{background:var(--hot);color:#fff;font:400 34px/1 "Lilita One",sans-serif;padding:20px 38px 22px;border-radius:26px;box-shadow:0 8px 0 #b9300f}
+.big:active{transform:translateY(6px);box-shadow:0 2px 0 #b9300f}
+.soft{background:#fff;padding:11px 20px;border-radius:18px;min-height:46px;box-shadow:0 4px 0 #d9cfe8}
+.soft[aria-pressed=true]{background:var(--sun);box-shadow:0 4px 0 #c98c00}
+
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;padding:24px max(24px,7vw);width:min(640px,100%)}
+#title h1{font-size:clamp(68px,11vw,136px);line-height:.84;color:#fff;-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 9px 0 rgba(43,28,77,.35))}
+#title h1 span{display:block}#title h1 span+span{color:var(--sun);margin-left:.35em}
+#title p{margin:0;background:var(--paper);padding:14px 20px;border-radius:20px;max-width:430px}
+#title .row{display:flex;gap:12px;flex-wrap:wrap}
+#title small{font-size:15px;display:block;margin-top:6px}
+
+.panel{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(43,28,77,.34);overflow:auto}
+.card{background:var(--paper);border-radius:34px;padding:28px 32px;text-align:center;max-width:780px;width:100%;display:grid;gap:16px;justify-items:center}
+.card h2{font-size:clamp(30px,5vw,46px)}.card p{margin:0;max-width:520px}
+#stage{position:relative;width:min(100%,560px,calc(44vh*var(--cam,1.78)));aspect-ratio:var(--cam,16/9);border-radius:26px;overflow:hidden;background:#cfe3f5}
+#stage .ring{position:absolute;left:14px;right:14px;bottom:14px;height:20px;border-radius:10px;background:rgba(255,255,255,.75);overflow:hidden}
+#stage .ring i{display:block;height:100%;width:0;background:#37b95a;border-radius:10px}
+
+.blue{background:var(--sea);box-shadow:0 8px 0 #0f3f94}.blue:active{box-shadow:0 2px 0 #0f3f94}
+#stage .ring.b{display:none}.two #stage .ring{right:calc(50% + 10px)}.two #stage .ring.b{display:block;left:calc(50% + 10px);right:14px}
+#pick{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;pointer-events:none}
+#pick h2{margin-top:22px;padding:0 16px;font-size:clamp(34px,5.4vw,60px);color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-align:center}
+#sheet{pointer-events:auto;background:var(--paper);width:100%;border-radius:34px 34px 0 0;padding:16px 16px 20px;display:grid;gap:14px;justify-items:center}
+#sheet p{margin:0;max-width:640px;text-align:center}#sheet p:empty{display:none}
+#sheet .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}#sheet .big{padding:14px 34px 16px;font-size:30px}
+#cast{display:grid;grid-template-columns:repeat(6,minmax(0,124px));gap:12px;width:100%;justify-content:center}
+#cast button{background:#fff;border-radius:24px;padding:6px 6px 4px;border:5px solid transparent;font-size:20px;line-height:1.3}#cast img{display:block;width:100%;aspect-ratio:1;border-radius:16px}
+#cast button[aria-pressed=true]{border-color:var(--hot);background:#ffe1d6}#cast button:disabled{opacity:.35;cursor:default}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud button{pointer-events:auto}
+.stars{position:absolute;left:18px;top:16px;display:flex;align-items:center;gap:8px;background:var(--paper);border-radius:24px;padding:6px 20px 6px 10px;font:400 36px/1 "Lilita One",sans-serif}
+.stars svg{width:42px;height:42px}.stars.hit{animation:hit .25s}@keyframes hit{50%{transform:scale(1.16)}}
+#btns{position:absolute;right:18px;top:16px;display:flex;gap:10px}
+#btns button{width:54px;height:54px;border-radius:20px;background:var(--paper);display:grid;place-items:center}#btns svg{width:28px;height:28px}
+#way{position:absolute;right:26px;top:92px;bottom:40px;width:12px;border-radius:6px;background:rgba(255,255,255,.55)}
+#way i{position:absolute;left:0;right:0;bottom:0;border-radius:6px;background:var(--sun)}
+#way b{position:absolute;left:50%;width:34px;height:34px;margin:0 0 -17px -17px;border-radius:50%;background:#ff7a3d;border:5px solid #fff}
+.cue{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:clamp(170px,21vw,250px);background:var(--paper);border-radius:32px;padding:6px 10px 12px;text-align:center;animation:drop .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes drop{from{transform:translate(-50%,-120%)}}
+.cue svg{width:100%;max-height:27vh;display:block}.cue svg *{stroke-linecap:round;stroke-linejoin:round}.cue svg polyline{fill:none}
+.cue .word{font-size:clamp(26px,3.2vw,38px)}.cue.good{background:#8ee26b}
+.meter{height:18px;border-radius:9px;background:#e6dcf2;margin:8px 6px 0;overflow:hidden}.meter i{display:block;height:100%;width:0;border-radius:9px;background:var(--hot)}
+#me{position:absolute;left:18px;bottom:18px;width:clamp(150px,18vw,230px);aspect-ratio:var(--cam,16/9);border-radius:24px;overflow:hidden;border:6px solid var(--paper);background:#cfe3f5;transition:width .3s}
+#me.lost{width:min(46vw,440px);border-color:var(--sun)}
+canvas.cam{width:100%;height:100%;display:block}
+#ear{position:absolute;left:18px;bottom:calc(18px + clamp(150px,18vw,230px)*.68 + 30px);width:clamp(150px,18vw,230px);height:14px;border-radius:7px;background:rgba(255,255,255,.6);overflow:hidden}#ear i{display:block;height:100%;width:0;background:#37b95a}
+.msg{position:absolute;left:50%;top:80%;transform:translate(-50%,-50%);font-size:clamp(44px,8vw,96px);color:#fff;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;text-align:center;white-space:nowrap}
+.msg.pop{animation:pop 1.3s both}@keyframes pop{0%{transform:translate(-50%,-50%) scale(.2)}20%{transform:translate(-50%,-50%) scale(1.1)}80%{opacity:1}100%{transform:translate(-50%,-80%);opacity:0}}
+.keys{position:absolute;left:18px;bottom:18px;background:var(--paper);border-radius:20px;padding:10px 16px;font-size:16px}
+.keys b{display:inline-block;min-width:1.6em;text-align:center;background:#e6dcf2;border-radius:7px;padding:0 6px}
+
+#end{place-items:end center;background:none}
+#end .card{max-width:860px;padding:20px 28px;margin-bottom:8px;gap:12px}
+#tally{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 26px;font-size:19px}#tally b{font:400 34px/1 "Lilita One",sans-serif;color:var(--hot);margin-right:7px}
+@media(max-width:600px){#title h1{-webkit-text-stroke-width:10px}#way{display:none}.big{font-size:28px;padding:17px 28px}.msg{white-space:normal;width:90%}}
+@media(prefers-reduced-motion:reduce){.cue,.stars.hit,.hearts.hurt{animation:none}}
+.stars img{width:50px;height:50px;border-radius:16px;display:none}.p1{display:none}
+.two .p1{display:flex}.two .stars img{display:block}.two .stars.p1{left:auto;right:150px}.two .cue.p0,.two .msg.p0{left:27%}.two .cue.p1,.two .msg.p1{left:73%}.two .cue.p1,.two .msg.p1{display:block}.two .cue{width:clamp(130px,16vw,200px);top:84px}.two .msg{font-size:clamp(34px,5.4vw,68px)}
+.two .stars.p0,.two .cue.p0{box-shadow:0 0 0 5px #ffc21a}.two .stars.p1,.two .cue.p1{box-shadow:0 0 0 5px #35d0ff}
+#wayPip1{display:none}.two #wayPip1{display:block;background:#35d0ff}.two #wayPip0{background:#ffc21a}.two #wayPip0{margin-left:-28px}.two #wayPip1{margin-left:-6px}
+.two #me{left:50%;transform:translateX(-50%)}.two #ear{left:50%;transform:translateX(-50%)}.two .cue[hidden]{display:none}
+body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max-width:135px}.hearts{position:absolute;left:18px;top:76px;display:flex;gap:3px;background:var(--paper);border-radius:20px;padding:4px 9px}.hearts span{position:relative;width:36px;height:36px}.hearts svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hearts svg:first-child{fill:#d9cfe8}.hearts svg:last-child{fill:#f0445a}
+.hearts.hurt{animation:hurt .5s}@keyframes hurt{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pow{position:absolute;left:18px;top:130px;display:flex;flex-direction:column;gap:7px}.pow img{width:46px;height:46px;border-radius:15px;border:4px solid var(--paper)}.two .pow.p1{left:auto;right:58px}.two .hearts.p1{left:auto;right:58px;top:80px}
+#boss{position:absolute;left:96px;top:128px;width:min(30vw,330px);text-align:center}#boss .word{font-size:30px;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}#boss div{position:relative;height:36px;border-radius:18px;background:var(--ink);border:5px solid var(--paper);padding:4px 4px 4px 26px;margin-top:4px}#boss svg{position:absolute;left:-16px;top:-11px;width:48px;height:48px}#boss.ouch div{transform:scale(1.05)}#boss i{display:block;height:100%;border-radius:8px;background:#8a4fd6;transition:width .2s,background .3s}.two #boss{left:50%;transform:translateX(-50%);top:18px;width:min(30vw,330px)}
+#keys2{right:18px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.side{display:flex;align-items:center;gap:14px;text-align:left}.side img{width:92px;border-radius:22px}.side span{display:block;line-height:1.5}.side b{font-size:26px!important}
+@media(max-width:700px){#cast{grid-template-columns:repeat(3,minmax(0,96px))}.two .stars{font-size:24px;padding:4px 12px 4px 6px}.two .stars svg{display:none}.two .stars.p1{right:140px}}
+@media(max-height:640px){#cast{grid-template-columns:repeat(6,minmax(0,96px))}#sheet{gap:9px;padding:10px 12px 14px}#sheet .big{font-size:24px;padding:10px 26px 12px}}
+</style></head><body>
+<canvas id="view"></canvas>
+
+<main id="title">
+  <h1><span>Roar</span><span>Road</span></h1>
+  <p id="intro">Jump, duck, run, fly, pose, roar and tiptoe all the way to the party.
+    <small id="note">Uses your camera and microphone. Video and sound stay on this computer and are never saved.</small></p>
+  <div class="row"><button class="big" id="one">1 player</button><button class="big blue" id="duo">2 players</button></div>
+</main>
+
+<section id="pick" hidden>
+  <h2 id="pickHead">Who do you want to be?</h2>
+  <div id="sheet">
+    <div class="row" id="sides" role="group" aria-label="Player"><button class="soft" id="side0"></button><button class="soft" id="side1"></button></div>
+    <div id="cast" role="group" aria-label="Characters"></div>
+    <p id="pickNote" role="status"></p>
+    <div class="row"><button class="soft" id="pickBack">Back</button><button class="soft" id="short" aria-pressed="true">Short trip, 5 min</button><button class="soft" id="long" aria-pressed="false">Long trip, 8 min</button><button class="soft" id="nocam">Play with keys</button><button class="big" id="go">Go!</button></div>
+  </div>
+</section>
+
+<section class="panel" id="setup" hidden><div class="card">
+  <h2 id="setupHead">Getting ready</h2>
+  <div id="stage"><canvas class="cam" id="camBig"></canvas><div class="ring"><i id="ring0"></i></div><div class="ring b"><i id="ring1"></i></div></div>
+  <p id="setupSay"></p>
+  <button class="soft" id="setupBack">Back</button>
+</div></section>
+
+<div id="hud" hidden>
+  <div class="stars p0" id="stars0"><img id="face0" alt=""><svg viewBox="-12 -12 24 24"><path fill="#ffc21a" stroke="#e08a00" stroke-width="1.6" stroke-linejoin="round" d="M0-10L3-3.6L10-3L4.6 1.6L6.2 8.6L0 5L-6.2 8.6L-4.6 1.6L-10-3L-3-3.6z"/></svg><span id="count0">0</span></div>
+  <div class="stars p1" id="stars1"><img id="face1" alt=""><svg viewBox="-12 -12 24 24"><path fill="#ffc21a" stroke="#e08a00" stroke-width="1.6" stroke-linejoin="round" d="M0-10L3-3.6L10-3L4.6 1.6L6.2 8.6L0 5L-6.2 8.6L-4.6 1.6L-10-3L-3-3.6z"/></svg><span id="count1">0</span></div>
+  <div id="btns"><button id="muteBtn" aria-label="Sound on or off"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="waves" d="M16 8q4 4 0 8M18.500 5q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button></div>
+  <div id="way"><i id="wayFill"></i><b id="wayPip0"></b><b id="wayPip1"></b></div>
+  <div class="cue p0" id="cue0" hidden><svg viewBox="0 0 200 208" aria-hidden="true"></svg><div class="word"></div><div class="meter" hidden><i></i></div></div>
+  <div class="cue p1" id="cue1" hidden><svg viewBox="0 0 200 208" aria-hidden="true"></svg><div class="word"></div><div class="meter" hidden><i></i></div></div>
+  <div class="hearts p0" id="hearts0" role="img"><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span></div>
+  <div class="hearts p1" id="hearts1" role="img"><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span><span><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z"/></svg></span></div>
+  <div class="pow p0" id="pow0"></div><div class="pow p1" id="pow1"></div>
+  <div id="boss" hidden><span class="word">Grumble</span><div><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 9C-14-1-9-11 0-5C9-11 14-1 0 9z" fill="#f0445a" stroke="#fffaf0" stroke-width="2.4"/></svg><i id="bossHp"></i></div></div>
+  <div id="ear" hidden><i id="earFill"></i></div>
+  <div id="me" hidden><canvas class="cam" id="camSmall"></canvas></div>
+  <div class="keys" id="keys" hidden><b>←</b> <b>→</b> move &nbsp; <b>↑</b> jump &nbsp; <b>↓</b> duck &nbsp; hold <b>R</b> run &nbsp; hold <b>F</b> fly &nbsp; <b>C</b> change &nbsp; <b>T</b> throw &nbsp; hold <b>P</b> pose &nbsp; hold <b>S</b> roar</div>
+  <div class="keys" id="keys2" hidden><span><b>A</b> <b>D</b> move &nbsp; <b>W</b> jump &nbsp; <b>S</b> duck &nbsp; hold <b>E</b> run, <b>F</b> fly, <b>Q</b> pose &nbsp; <b>C</b> change, <b>T</b> throw</span><span>hold <b>Space</b> roar</span><span><b>←</b> <b>→</b> move &nbsp; <b>↑</b> jump &nbsp; <b>↓</b> duck &nbsp; hold <b>,</b> run, <b>/</b> fly, <b>.</b> pose &nbsp; <b>M</b> change, <b>L</b> throw</span></div>
+  <div id="msg0" class="msg word p0" role="status"></div><div id="msg1" class="msg word p1" role="status"></div>
+</div>
+
+<section class="panel" id="paused" hidden><div class="card"><h2>Rest time</h2><p id="restSay"></p><button class="big" id="resume">Keep going</button><button class="soft" id="quit">Start again</button></div></section>
+<section class="panel" id="end" hidden><div class="card"><h2 id="endHead"></h2><div id="tally"></div><div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center"><button class="big" id="again">Play again</button><button class="soft" id="swap">Change characters</button><button class="soft" id="home">Finish</button></div></div></section>
+<video id="video" playsinline muted hidden></video>
+<script type="module" src="js/game.js"></script>
+</body></html>
