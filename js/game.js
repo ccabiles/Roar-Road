@@ -10,6 +10,7 @@ import { Voice } from './voice.js';
 import { Sound } from './sound.js';
 import { drawKid } from './kid.js';
 import { Replay, Player } from './replay.js';
+import { Pad } from './touch.js';
 import { fine } from './kit.js';
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pickOne = a => a[Math.floor(Math.random() * a.length)];
 
@@ -99,6 +100,7 @@ function win(e, s, p, big) {
 
 // ---------- inputs, from the body or from the keyboard (a grown-up can help with keys at any time)
 const KEYS = { solo: [{ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', duck: 'ArrowDown', run: 'KeyR', fly: 'KeyF', spin: 'KeyC', toss: 'KeyT', pose: 'KeyP', roar: 'KeyS' }], duo: [{ left: 'KeyA', right: 'KeyD', up: 'KeyW', duck: 'KeyS', run: 'KeyE', fly: 'KeyF', spin: 'KeyC', toss: 'KeyT', pose: 'KeyQ', roar: 'Space' }, { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', duck: 'ArrowDown', run: 'Comma', fly: 'Slash', spin: 'KeyM', toss: 'KeyL', pose: 'Period', roar: 'Space' }] };
+const pad = new Pad($('pads'), keys);
 const keysOf = p => KEYS[G.two ? 'duo' : 'solo'][p.k];
 function inputs(p) {
   const m = p.motion, K = keysOf(p), live = G.camera && m?.seen && m.base, i = { lane: live ? m.lane : 0, duck: live && m.ducking, run: live ? m.run : 0, flap: live ? m.flap : 0, jump: live && m.jumps !== p.jumpsSeen };
@@ -336,7 +338,7 @@ function stepPlayer(p, dt, away) {
         for (const b of set) if (!b.on && b.k < 0.05 && s.n < need && G.t > (b.next || 0)) { const [x, y] = REACH[s.order[s.n++ % REACH.length]]; Object.assign(b, { on: true, x: x * small, y, born: G.t }); }
         const pop = b => { b.on = false; b.next = G.t + 0.5; s.popped++; p.tally.pop++; addStar(p); sound.play('pop'); sound.play('star', s.popped); world.burst(p.x + b.x, b.y, G.dist - p.dist - 0.5, 14, 0.55); };
         I.hands.forEach((h, i) => { const x = h.x * 1.5 * small, y = 1.5 + h.y * 1.5, m = u.hands[p.k][i]; m.visible = h.ok; m.position.set(spot + x, y, 3.1); m.rotation.z = G.t * 4; if (h.ok) for (const b of set) if (b.on && G.t - b.born > 0.35 && Math.hypot(x - b.x, y - b.y) < 0.72) pop(b); });
-        const key = I.jump ? 1 : I.duck && !s.low ? -1 : 0, K = keysOf(p), side = keys[K.left] ? -1 : keys[K.right] ? 1 : 0; if ((key || (side && side !== s.was)) && G.t - (s.keyed || 0) > 0.12) { const hit = set.filter(b => b.on && G.t - b.born > 0.2 && (key > 0 ? b.y > 2.4 : key < 0 ? b.y < 1.4 : b.x * side > 0))[0]; if (hit && !(G.camera && !keys[K.left] && !keys[K.right] && !keys[K.duck])) { pop(hit); s.keyed = G.t; } } s.was = side; s.low = I.duck;
+        const key = I.jump ? 1 : I.duck && !s.low ? -1 : 0, K = keysOf(p), any = keys['pop' + p.k], side = keys[K.left] ? -1 : keys[K.right] ? 1 : 0; if (any) { keys['pop' + p.k] = false; const b = set.find(b => b.on && G.t - b.born > 0.15); if (b) pop(b); } else if ((key || (side && side !== s.was)) && G.t - (s.keyed || 0) > 0.12) { const hit = set.filter(b => b.on && G.t - b.born > 0.2 && (key > 0 ? b.y > 2.4 : key < 0 ? b.y < 1.4 : b.x * side > 0))[0]; if (hit && !(G.camera && !keys[K.left] && !keys[K.right] && !keys[K.duck])) { pop(hit); s.keyed = G.t; } } s.was = side; s.low = I.duck;
         fill(p, s.popped / need); again(9, 'Stretch! Touch a bubble with your hand!');
         if (s.popped >= need || s.wait > (rival ? 12 : 24)) { s.helped = s.popped < 3; set.forEach(b => b.on = false); u.hands[p.k].forEach(m => m.visible = false); win(e, s, p, true); }
       }
@@ -410,7 +412,7 @@ function play(dt) {
     const z = G.dist - p.dist; p.hero.root.position.set(p.x, p.y, z); if (p.bubble) { p.bubble.position.set(p.x, p.y + 1.35 * p.size, z); p.bubble.scale.setScalar(1.7 * p.size * (1 + Math.sin(G.t * 4) * 0.025)); }
     if (p.buddy) { p.buddy.root.scale.setScalar(0.55); p.buddy.root.position.set(p.cx + (G.two ? (p.k ? 2.35 : -2.35) : 3.1), 0, z + 0.3); p.buddy.update(dt, G.t, { speed: 0 }); }
   });
-  if (!G.said.hi && G.dist > 3) { G.said.hi = true; sound.say(G.two ? `${P[0].c.name} against ${P[1].c.name}! Catch the stars!` : "Let's go! Step side to side to catch the stars!"); }
+  if (!G.said.hi && G.dist > 3) { G.said.hi = true; sound.say(G.two ? `${P[0].c.name} against ${P[1].c.name}! Catch the stars!` : G.touch && !G.camera ? "Let's go! Press the arrows to move, and the big button to do each trick!" : "Let's go! Step side to side to catch the stars!"); }
   const here = world.starts.findLastIndex(q => G.dist >= q); if (here > G.landSeen && here < world.route.length) { G.landSeen = here; const name = LANDS[world.route[here]].name; P.forEach(p => banner(p.k, name)); if (!sound.speaking) sound.say(name + '!'); }
   if (!G.said.party && G.length - G.dist < 26) { G.said.party = true; sound.say('Look! The party!'); }
   sound.setMusic(G.music * 0.55); sound.tempo = 1 + clamp((G.speed - 5) / 9) * 0.35; sound.zone = world.land(G.dist); { const e = G.events[P[0].i]; sound.theme = e?.type === 'boss' && e.told && !e.done ? 'boss' : e?.type === 'freeze' && e.dancing && !e.done || G.said.party ? 'party' : String(sound.zone); }
@@ -447,7 +449,7 @@ $('stageNext').onclick = stageOver;
 
 // ---------- the party
 function arrive() {
-  const P = G.players; G.state = 'end'; P.forEach(p => { cue(p, null); banner(p.k, '', true); p.air = null; p.hero.root.scale.setScalar(1); }); sound.play('party'); world.burst(0, 4, -2, 160, 1.6); sound.setMusic(0.6); sound.tempo = 1.05; sound.theme = 'party'; $('ear').hidden = true;
+  const P = G.players; G.state = 'end'; $('pads').hidden = true; P.forEach(p => { cue(p, null); banner(p.k, '', true); p.air = null; p.hero.root.scale.setScalar(1); }); sound.play('party'); world.burst(0, 4, -2, 160, 1.6); sound.setMusic(0.6); sound.tempo = 1.05; sound.theme = 'party'; $('ear').hidden = true;
   G.guests = shuffle(heroes.filter(h => !P.some(p => p.hero === h))).slice(0, 2); onStage(...P.map(p => p.hero), ...G.guests);
   if (G.two) {
     const [a, b] = P, tie = a.stars === b.stars, w = a.stars > b.stars ? a : b; P.forEach(p => p.hero.crown.visible = tie || p === w);
@@ -486,7 +488,7 @@ function mirror(cv) {
 }
 
 // ---------- screens
-function show(s) { for (const id of ['title', 'pick', 'setup', 'paused', 'recap', 'end']) $(id).hidden = id !== s; $('hud').hidden = !['play', 'paused', 'recap', 'end'].includes(s); document.body.classList.toggle('two', G.two); }
+function show(s) { pad.reset(); $('pads').hidden = s !== 'play' || G.camera; for (const id of ['title', 'pick', 'setup', 'paused', 'recap', 'end']) $(id).hidden = id !== s; $('hud').hidden = !['play', 'paused', 'recap', 'end'].includes(s); document.body.classList.toggle('two', G.two); }
 function choose(two) { sound.start(); sound.theme = String(TRIPS[G.trip][0]); sound.zone = TRIPS[G.trip][0]; sound.tempo = 1; sound.setMusic(0.28); G.two = two; G.choosing = 0; G.state = 'pick'; show('pick'); drawPick(); sound.say(two ? 'Who is on the left?' : 'Who do you want to be?'); }
 function drawPick() {
   const [a, b] = G.chosen, now = G.choosing; $('pickHead').textContent = !G.two ? 'Who do you want to be?' : now ? 'Right player, who are you?' : 'Left player, who are you?';
@@ -500,7 +502,7 @@ function take(id) {
 async function begin() {
   $('pickNote').textContent = '';
   try { if (!stream) { try { sessionStorage.setItem('asked', '1'); } catch (e) { } stream = await media(); } } catch (err) {
-    $('pickNote').textContent = err.name === 'NotFoundError' ? 'I could not find a camera on this device. Use a laptop with a webcam, or choose Play with keys.' : 'The camera is not available. If you just allowed it, press Go again. Otherwise allow the camera for this page in the browser, or choose Play with keys.'; return;
+    $('pickNote').textContent = err.name === 'NotFoundError' ? 'I could not find a camera on this device. Use a laptop with a webcam, or choose ' + (G.touch ? 'Go!' : 'Play with keys.') : 'The camera is not available. If you just allowed it, press ' + ($('go').textContent.replace('!', '')) + ' again. Otherwise allow the camera for this page in the browser, or choose ' + (G.touch ? 'Go!' : 'Play with keys.'); return;
   }
   G.camera = true; G.state = 'setup'; motions = G.two ? [new Motion([0, 0.5]), new Motion([0.5, 1])] : [new Motion()]; G.setupT = 0; show('setup'); $('setupHead').textContent = 'Getting ready'; [0, 1].forEach(k => $('ring' + k).style.width = 0);
   $('setupSay').textContent = G.two ? 'Grown-up: stand both players side by side, an arm’s length apart, about 2.5 metres (8 feet) from the laptop, with both in the picture from head to knees.' : 'Grown-up: clear a space about 2 metres (6 feet) from the laptop, and tilt the screen until you can see your child from head to knees.';
@@ -522,7 +524,7 @@ function setup(dt) {
   if (all) { G.setupT += dt; if (G.setupT > 0.9) startTrip(); }
 }
 function startTrip() {
-  endScreen.stop(); stageScreen.stop(); replay.wipe(); setTrip(); G.players.forEach(p => { p.cue = undefined; cue(p, null); }); [0, 1].forEach(k => banner(k, '', true)); G.state = 'play'; $('me').classList.remove('lost'); show('play'); $('me').hidden = !G.camera; $('keys').hidden = G.camera || G.two; $('keys2').hidden = G.camera || !G.two; sound.setMusic(0.55); G.players.forEach(p => banner(p.k, G.two ? 'Go!' : "Let's go!"));
+  endScreen.stop(); stageScreen.stop(); replay.wipe(); setTrip(); G.players.forEach(p => { p.cue = undefined; cue(p, null); }); [0, 1].forEach(k => banner(k, '', true)); G.state = 'play'; $('me').classList.remove('lost'); show('play'); $('me').hidden = !G.camera; $('keys').hidden = G.touch || G.camera || G.two; $('keys2').hidden = G.touch || G.camera || !G.two; sound.setMusic(0.55); G.players.forEach(p => banner(p.k, G.two ? 'Go!' : "Let's go!"));
 }
 function pause(on) { if (on && G.state === 'play') { G.state = 'paused'; sound.setMusic(0); sound.hush(); $('restSay').textContent = `Have a sip of water. ${G.players.map(p => p.c.name).join(' and ')} will wait.`; show('paused'); } else if (!on && G.state === 'paused') { G.state = 'play'; show('play'); sound.setMusic(0.55); } }
 function toTitle(to = 'title') {
@@ -538,9 +540,15 @@ const trips = Object.keys(TRIPS); trips.forEach(t => $('trip-' + t).onclick = ()
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); $('quit').onclick = $('home').onclick = () => toTitle(); $('setupBack').onclick = $('swap').onclick = () => { toTitle(); choose(G.two); }; $('again').onclick = startTrip;
 $('muteBtn').onclick = () => { sound.mute(!sound.muted); $('waves').style.display = sound.muted ? 'none' : ''; };
 addEventListener('keydown', e => { const hot = /^(Arrow|Space)/.test(e.code) && G.state === 'play'; if (hot) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; keys['tap' + e.code] = /^(ArrowUp|KeyW|KeyC|KeyM|KeyT|KeyL)$/.test(e.code); if (e.code === 'Space' && !G.two) keys.tapArrowUp = true; if (e.code === 'Escape') pause(G.state === 'play'); });
-addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { pad.reset(); for (const k in keys) keys[k] = false; });
+// phones and tablets: buttons on the screen come first there, and the camera is the other choice
+function touchy() {
+  if (G.touch) return; G.touch = true; document.body.classList.add('touch'); $('nocam').textContent = 'Go!'; $('nocam').className = 'big'; $('go').textContent = 'Use the camera'; $('go').className = 'soft'; $('nocam').before($('go'));
+  $('note').textContent = 'Play with the buttons on the screen, or let the camera see your moves. Video and sound stay on this device and are never saved.'; if (G.state === 'play') { $('keys').hidden = $('keys2').hidden = true; }
+}
+if (matchMedia('(pointer: coarse)').matches) touchy(); else addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchy(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
-try { if (sessionStorage.getItem('asked')) { sessionStorage.removeItem('asked'); $('note').textContent = 'The camera is allowed. Choose one or two players, then press Go again.'; } } catch (e) { }
+try { if (sessionStorage.getItem('asked')) { sessionStorage.removeItem('asked'); $('note').textContent = 'The camera is allowed. Choose one or two players, then press ' + (G.touch ? 'Use the camera' : 'Go') + ' again.'; } } catch (e) { }
 
 // ---------- the clock
 let last = performance.now();
@@ -551,7 +559,7 @@ function step(dt) {
   if (G.state === 'pick' || G.state === 'setup') { shot = 'pick'; (G.two ? [0, 1] : [0]).forEach(k => { const h = heroOf(G.chosen[k]); h.root.position.set(G.two ? (k ? 1.25 : -1.25) : 0, 0, 0); h.update(dt, G.t + k, { speed: 0, face: 0, cheer: h.cheerUntil > G.t, wave: G.choosing === k || !G.two }); }); }
   if (G.state === 'setup') setup(dt);
   if (G.state === 'play' && G.camera) replay.grab($('video'), !fine.value); if (G.state === 'stage') stageStep(dt); inset.forEach(q => q.tick(dt));
-  if (G.state === 'play') { play(dt); shot = G.two ? (G.shot === 'face' ? 'face2' : G.shot === 'pop' ? 'pop2' : G.shot === 'boss' ? 'boss2' : 'run2') : G.shot; } else if (G.state === 'end') { party(dt); shot = 'party'; }
+  if (G.state === 'play') { if (G.touch && !G.camera) pad.update(G.t, G.players, keysOf, p => { const e = G.events[p.i]; return e?.type === 'chest' && !e.s[p.k].done && e.d - p.dist < 9; }); play(dt); shot = G.two ? (G.shot === 'face' ? 'face2' : G.shot === 'pop' ? 'pop2' : G.shot === 'boss' ? 'boss2' : 'run2') : G.shot; } else if (G.state === 'end') { party(dt); shot = 'party'; }
   if (G.state === 'stage') shot = G.two ? 'face2' : 'face';
   if (G.state === 'paused') { G.players.forEach(p => p.hero.update(dt, G.t, { speed: 0, face: 0, wave: true })); shot = G.two ? 'face2' : 'face'; }
   if (!G.two && G.players[0] && G.state !== 'pick') { x = G.players[0].hero.root.position.x; y = G.players[0].hero.root.position.y; }
@@ -561,4 +569,4 @@ function step(dt) {
   world.update(dt, G.dist, { x, y }, { shot, up: G.state === 'play' ? G.players.reduce((q, p) => q + (p.up || 0), 0) / G.players.length : 0, speed: G.state === 'play' ? G.speed : 0, cut: G.first === undefined, mood: G.state === 'end' || G.state === 'play' && G.said.party ? 'party' : G.state === 'play' && G.fighting ? 'boss' : '' }); G.first = 1;
 }
 world.build(300); onStage(heroOf(G.chosen[0])); show('title'); requestAnimationFrame(frame);
-window.roar = { G, replay, step, world, voice, keys, sound, get motions() { return motions; } };
+window.roar = { G, pad, replay, step, world, voice, keys, sound, get motions() { return motions; } };

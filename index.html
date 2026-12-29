@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Roar Road</title>
 <meta name="claude:search" content="A 3D movement game for young children, played with a laptop camera and microphone. The child runs on the spot, jumps, ducks, steps left and right, flaps their arms to fly, spins to change character, picks one of three treasure chests to win powers or extra hearts for the boss fight, copies poses, beats a different silly boss in each land, blows, claps and sings, roars and tiptoes quietly to guide a character (one of twelve, from a dinosaur to a mermaid) along a road through a blossom valley, glowing woods, snowy peaks, a beach, a jungle and space. One child can play alone, or two people can race side by side on the same camera. An active body-tracking exercise game, or exergame, in the style of an endless runner.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Lilita+One&display=swap">
 <style>
 :root{color-scheme:light;--ink:#2b1c4d;--paper:#fffaf0;--hot:#ff5a36;--sun:#ffc21a;--sea:#1d6fe0}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f2;color:var(--ink);font:600 18px/1.35 "Baloo 2",ui-rounded,"Trebuchet MS",sans-serif;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0f2;color:var(--ink);font:600 18px/1.35 "Baloo 2",ui-rounded,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:4px solid var(--sea);outline-offset:3px}
@@ -98,6 +98,26 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
 @media(max-width:1080px){#cast{grid-template-columns:repeat(6,minmax(0,84px))}}
 @media(max-width:700px){#cast{grid-template-columns:repeat(4,minmax(0,80px))}.two .stars{font-size:24px;padding:4px 12px 4px 6px}.two .stars svg{display:none}.two .stars.p1{right:140px}}
 @media(max-height:640px){#sheet{gap:9px;padding:10px 12px 14px}#sheet .big{font-size:24px;padding:10px 26px 12px}}
+/* phone buttons */
+#pads{display:none}.touch #pads:not([hidden]){display:block}#pads .pad{position:absolute;left:calc(16px + env(safe-area-inset-left));right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#pads .arrows{display:flex;gap:12px;pointer-events:auto;touch-action:none}#pads button{touch-action:none;padding:0;display:grid;place-items:center;background:rgba(255,250,240,.9);box-shadow:0 5px 0 rgba(43,28,77,.28)}#pads .arrows button{pointer-events:none}
+#pads .go{width:clamp(68px,19vmin,96px);height:clamp(68px,19vmin,96px);border-radius:30px}#pads .go svg{width:62%}#pads .right svg{transform:scaleX(-1)}
+#pads .act{width:clamp(104px,30vmin,150px);height:clamp(104px,30vmin,150px);border-radius:50%;border:7px solid var(--hot);overflow:hidden}#pads .act svg{width:86%;height:86%}#pads .act svg *{stroke-linecap:round;stroke-linejoin:round}#pads .act svg polyline{fill:none}
+#pads .on{transform:translateY(5px);box-shadow:none;background:#ffe39a}#pads .now{background:var(--sun);animation:beat .7s infinite}#pads .act.calm{border-color:#3f7bff;opacity:.75}@keyframes beat{50%{transform:scale(1.07)}}
+#pads .p1,.touch:not(.two) #pads .p1{display:none}.two #pads .pad{display:flex}.two #pads .p0{right:calc(50% + 14px)}.two #pads .p1{left:calc(50% + 14px)}.two #pads .p0 .act{border-color:#ffc21a}.two #pads .p1 .act{border-color:#35d0ff}
+@media(prefers-reduced-motion:reduce){#pads .now{animation:none}}
+#sheet{max-height:100%;overflow-y:auto}
+@media(max-width:600px){#cast{grid-template-columns:repeat(6,minmax(0,84px));gap:6px}#cast button{font-size:14px;padding:3px 3px 1px;border-width:4px;border-radius:18px}#cast img{border-radius:12px}#sheet{gap:11px}#sheet .row{gap:9px}#sheet .soft{font-size:15px;line-height:1.25;padding:8px 13px}
+.cue,.cue.aside,.two .cue,.two .cue.aside{left:auto;right:14px;top:84px;width:122px;transform:none;border-radius:24px;animation:none;padding:4px 8px 9px}.cue .word{font-size:21px}.meter{height:13px}
+.two .cue.p0,.two .cue.aside.p0{left:14px;right:auto;top:140px;width:106px}.two .cue.p1,.two .cue.aside.p1{left:auto;top:140px;width:106px}.two #btns{right:50%;transform:translateX(50%);gap:6px}.two #btns button{width:44px;height:44px;border-radius:15px}.two .hearts{max-width:128px}.two .hearts span{width:26px;height:26px}.two .pow{flex-direction:row;top:284px!important}.two .pow img{width:32px;height:32px;border-width:3px;border-radius:10px}.side{gap:10px}.side img{width:58px;border-radius:16px}.side span{display:inline-block;margin-right:10px;line-height:1.3;font-size:16px}.side b{font-size:21px!important}#won{gap:6px}#won .sticker{width:56px;height:56px}#end .card{padding:16px 14px}#end .soft{font-size:15px;padding:8px 14px}.two .stars.p1{right:14px}.two .hearts.p1{right:14px}.two .hearts.p0,.stars,.hearts,.pow{left:14px}.two .pow.p1{right:14px}.two #boss{top:128px;width:128px}#boss .word{font-size:23px}
+.touch.two #pads .pad{flex-direction:column;align-items:center;gap:14px}.touch .two .msg,.touch.two .msg{font-size:28px;width:46%;-webkit-text-stroke-width:8px;top:66%}.touch .msg{top:70%}
+.card{padding:22px 18px}#book .card{padding:18px 12px}}
+@media(max-height:480px){#title{gap:12px;padding:10px 24px 14px max(24px,env(safe-area-inset-left))}#title h1{width:200px;min-width:0;margin:0}#title p{padding:8px 16px;font-size:15px;line-height:1.3;max-width:400px}#title small{font-size:13px;margin:2px 0 0}#title .big{font-size:26px;padding:13px 24px 15px}.book{position:absolute;left:350px;bottom:18px}
+#pick h2{margin-top:8px;font-size:28px;-webkit-text-stroke-width:7px}#sheet{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;padding:8px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));border-radius:24px 24px 0 0}#sheet #sides,#sheet #pickNote,#sheet #cast{flex:0 0 100%}#sheet .row{gap:8px}#cast{grid-template-columns:repeat(12,minmax(0,80px));gap:5px}#cast button{font-size:13px;padding:3px 3px 0;border-width:4px;border-radius:16px}#cast img{border-radius:10px}#sheet .soft{font-size:13px;line-height:1.2;padding:6px 11px;min-height:44px}#sheet .big{font-size:22px;padding:9px 22px 11px}
+.stars,.two .stars{font-size:24px;padding:3px 13px 3px 6px;top:10px}.stars svg{width:32px;height:32px}.stars img{width:36px;height:36px;border-radius:11px}#btns{top:10px}#btns button{width:46px;height:46px;border-radius:16px}.two .stars.p1{right:128px}.hearts,.two .hearts,.two .hearts.p1{top:58px;max-width:none;padding:3px 7px}.two .hearts{max-width:104px}.hearts span{width:26px;height:26px}.pow{flex-direction:row}.pow img{width:34px;height:34px;border-width:3px;border-radius:11px}#way{top:74px;bottom:190px}
+.cue,.cue.aside,.two .cue{top:8px;width:118px;padding:3px 8px 7px;border-radius:22px}.cue.aside{left:78%}.cue .word{font-size:20px}.meter{height:11px;margin-top:5px}.two .cue.p0,.two .cue.aside.p0{left:31%}.two .cue.p1,.two .cue.aside.p1{left:62%;top:8px}.two .cue.aside.p0{top:8px}.two .cue.aside{width:118px}
+#boss,.two #boss{left:50%;transform:translateX(-50%);top:4px;width:180px}#boss .word{font-size:21px}.two #boss{left:46.5%;width:122px}.side{gap:10px}.side img{width:54px;border-radius:15px}.side span{display:inline-block;margin-right:12px;line-height:1.3}.side b{font-size:20px!important}#end .side{flex:1 1 300px}#boss div{height:28px;border-width:4px;padding:3px 3px 3px 22px;margin-top:0}#boss svg{width:38px;height:38px;top:-9px}.touch .msg{font-size:42px;top:60%}.touch.two .msg{font-size:30px}
+.touch.two #pads .pad{padding:0}.panel{padding:8px}.card{padding:14px 22px;gap:9px;border-radius:26px}.card h2{font-size:28px}.card .big{font-size:24px;padding:11px 26px 13px}#end .card{margin:0;padding:12px 20px;gap:8px}#won .sticker{width:58px;height:58px}#tally{font-size:15px;gap:2px 16px}#tally b{font-size:24px}#stageTally b{font-size:24px}#stageTally{grid-auto-flow:column;gap:20px}#stageTally img{width:50px}.show{width:190px}}
 </style></head><body>
 <canvas id="view"></canvas>
 
@@ -142,6 +162,7 @@ body:not(.two) .hearts.p1{display:none!important}.two .hearts{flex-wrap:wrap;max
   <div id="me" hidden><canvas class="cam" id="camSmall"></canvas></div>
   <div class="keys" id="keys" hidden><b>←</b> <b>→</b> move &nbsp; <b>↑</b> jump &nbsp; <b>↓</b> duck &nbsp; hold <b>R</b> run &nbsp; hold <b>F</b> fly &nbsp; <b>C</b> change &nbsp; <b>T</b> throw &nbsp; hold <b>P</b> pose &nbsp; hold <b>S</b> roar</div>
   <div class="keys" id="keys2" hidden><span><b>A</b> <b>D</b> move &nbsp; <b>W</b> jump &nbsp; <b>S</b> duck &nbsp; hold <b>E</b> run, <b>F</b> fly, <b>Q</b> pose &nbsp; <b>C</b> change, <b>T</b> throw</span><span>hold <b>Space</b> roar</span><span><b>←</b> <b>→</b> move &nbsp; <b>↑</b> jump &nbsp; <b>↓</b> duck &nbsp; hold <b>,</b> run, <b>/</b> fly, <b>.</b> pose &nbsp; <b>M</b> change, <b>L</b> throw</span></div>
+  <div id="pads" hidden></div>
   <div id="msg0" class="msg word p0" role="status"></div><div id="msg1" class="msg word p1" role="status"></div>
 </div>
 
