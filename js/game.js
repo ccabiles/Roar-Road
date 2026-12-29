@@ -9,9 +9,12 @@ import { Tracker } from './tracker.js';
 import { Voice } from './voice.js';
 import { Sound } from './sound.js';
 import { drawKid } from './kid.js';
+import { Replay, Player } from './replay.js';
+import { fine } from './kit.js';
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), pickOne = a => a[Math.floor(Math.random() * a.length)];
 
 const world = new World($('view')), sound = new Sound(), voice = new Voice(), heroes = CAST.map(c => new Hero(c));
+const replay = new Replay();
 const keys = {}, G = { state: 'title', two: false, trip: 'home', camera: false, dist: 0, t: 0, speed: 0, chosen: ['pip', 'momo'], choosing: 0, players: [] };
 try { const c = JSON.parse(localStorage.getItem('roar-road-chosen')); if (c?.length === 2 && c[0] !== c[1] && c.every(id => CAST.some(k => k.id === id))) G.chosen = c; } catch (e) { }
 let tracker = null, stream = null, motions = [];
@@ -86,6 +89,7 @@ function addStar(p, n = 1) { p.stars += n; $('count' + p.k).textContent = p.star
 function win(e, s, p, big) {
   if (s.done) return; s.done = true; s.doneAt = G.t; setTimeout(() => cue(p, null), 700);
   if (s.helped) { sound.play('good'); return; }
+  moment(p, e.type);
   const team = ['shout', 'quiet', 'boss', 'freeze', 'team', ...HEAR].includes(e.type), first = G.two && !team && e.type !== 'chest' && e.first === undefined; if (first) { e.first = p.k; p.tally.first++; }
   if (e.type === 'chest') { $('cue' + p.k).classList.add('good'); return; } // the treasure is the reward
   addStar(p, first ? 5 : 3); if (['pose', 'shout', 'quiet'].includes(e.type)) p.tally[e.type]++; if (e.type === 'wall' || e.type === 'team') p.tally.pose++; if (e.type === 'animal') p.tally.animal++; if (HEAR.includes(e.type)) p.tally.sound++;
@@ -107,7 +111,13 @@ function inputs(p) {
 function change(p) {
   const busy = [...G.players.flatMap(q => q.buddy ? [q.c, q.buddy.c] : [q.c]), ...(G.state === 'end' ? G.guests.map(h => h.c) : [])]; let i = CAST.indexOf(p.c); do i = (i + 1) % CAST.length; while (busy.includes(CAST[i]));
   const old = p.hero, h = p.hero = heroes[i]; p.c = CAST[i]; h.turn = old.turn; h.phase = old.phase; h.twirl = 1; h.squash = 1; h.crown.visible = old.crown.visible; old.crown.visible = false; h.root.scale.setScalar(1); h.root.position.copy(old.root.position); world.scene.remove(old.root); world.scene.add(h.root);
-  G.chosen[p.k] = p.c.id; $('face' + p.k).src = G.faces[i]; p.tally.spin++; world.burst(p.x, p.y + 1.4, G.dist - p.dist + 0.6, 60, 0.7); sound.play('magic'); if (p.cue === 'spin') cue(p, null); banner(p.k, p.c.name + '!'); if (G.music) sound.say(`${p.c.name} ${p.c.what}!`);
+  G.chosen[p.k] = p.c.id; $('face' + p.k).src = G.faces[i]; p.tally.spin++; moment(p, 'spin'); world.burst(p.x, p.y + 1.4, G.dist - p.dist + 0.6, 60, 0.7); sound.play('magic'); if (p.cue === 'spin') cue(p, null); banner(p.k, p.c.name + '!'); if (G.music) sound.say(`${p.c.name} ${p.c.what}!`);
+}
+// ---------- highlights: which moments are worth a replay. Only with a camera, and only when the player did it themselves
+const SHOW = { jump: ['Big jump!', 2], duck: ['Super duck!', 1.4], dodge: ['Quick step!', 1.4], pose: ['Great pose!', 2.6, 1.6, 0.6], wall: ['Perfect shape!', 2.6, 1.6, 0.6], team: ['Team pose!', 2.6, 1.6, 0.6], freeze: ['Dance and freeze!', 3, 3.6, -0.6], run: ['Fast feet!', 2, 3.2, -1], fly: ['Flying!', 3, 3.4, -1.2], beam: ['Super balance!', 1.8, 2.6, -0.4], animal: ['Animal walk!', 2.4, 3, -0.8], bubbles: ['Bubble pop!', 2.2, 2.2, 0], shout: ['Mighty roar!', 2.6, 1.8, 0.2], blow: ['Big blow!', 1.8, 1.8, 0.2], clap: ['Clap, clap!', 1.8, 1.8, 0.2], hold: ['Super singer!', 1.6, 2.4, -0.2], sing: ['High and low!', 1.8, 3.2, -0.8], beat: ['On the beat!', 2, 2, 0], steps: ['Loud and proud!', 1.8, 1.6, 0.2], spin: ['Magic spin!', 3.4, 1.7, 0.4], boss: ['Boss beaten!', 3, 0.3, 1.6], safe: ['Great dodge!', 2.6, 1.3, 0.6], fight: ['Boss move!', 2.8, 1.4, 0.6] };
+function moment(p, kind) {
+  const m = p.motion, [label, score, from, to] = SHOW[kind] || []; if (!label || !G.camera || !m?.seen || !m.p) return;
+  const v = $('video'), wide = v.videoWidth / v.videoHeight || 16 / 9; replay.mark({ kind, label, score, from, to, who: p.k, cx: clamp(m.p.sh.x / wide) });
 }
 // ---------- the bosses. Everybody fights together; stars still count for the race. Nobody can lose.
 const PATIENCE = [40, 70]; // seconds before a boss gives up by himself: on the way, and at the end of the trip
@@ -138,7 +148,7 @@ const canRoar = () => voice.on || !G.camera;
 // his attack reaches a player: did they dodge it?
 function reach(e, T, b, p) {
   const how = { side: 'side', beam: b.low ? 'jump' : 'duck' }[T.dodge] || T.dodge, I = inputsNow[p.k] || {}, safe = how === 'hide' ? p.hidden : how === 'duck' ? G.t - (p.duckAt ?? -9) < 0.4 : how === 'jump' ? !!p.air || G.t - (p.hopAt ?? -9) < 1.1 : how === 'side' ? I.lane * b.side < -0.35 : p.moved < 0.35;
-  if (safe) { banner(p.k, how === 'freeze' ? 'Ice cool!' : how === 'hide' ? 'Safe!' : 'Missed you!'); addStar(p, 2); sound.play('good'); }
+  if (safe) { moment(p, 'safe'); banner(p.k, how === 'freeze' ? 'Ice cool!' : how === 'hide' ? 'Safe!' : 'Missed you!'); addStar(p, 2); sound.play('good'); }
   else if (p.powers.includes('shield')) { banner(p.k, 'Boing!'); sound.play('jump'); shoot({ kind: 'snow', from: [p.x, 1.8, -p.dist - 1.6], to: () => [0, 3, -e.d + 1.8], size: 0.5, dur: 0.6, arc: 1.5, hit: () => hurt(e, 2, 0, 3) }); }
   else hit(p, how === 'freeze' ? 'Spotted!' : how === 'hide' ? 'Splat!' : 'Bump!');
   world.burst(p.x, 1.6, G.dist - p.dist - (safe && how === 'hide' ? 1.8 : 0), 22, 0.7);
@@ -150,7 +160,7 @@ function attack(p, e, T, busy, move, dt) {
   p.charge = go ? (p.charge || 0) + go * dt / 0.75 : Math.max(0, (p.charge || 0) - dt * 0.3); if (move !== 'clap') fill(p, go ? 0.35 + p.charge * 0.65 : 0); if (p.charge >= 1) { p.charge = 0; strike(p, e, T.shot); }
 }
 function strike(p, e, kind) {
-  if (e.done || G.t - (p.struck ?? -9) < 0.35) return; p.struck = G.t; p.tally.toss++; const big = p.powers.includes('giant'), nut = kind === 'nut', wide = kind === 'ring' || kind === 'star'; if (kind === 'snow') p.hero.toss = 0.4; sound.play(nut ? 'pop' : 'toss');
+  if (e.done || G.t - (p.struck ?? -9) < 0.35) return; p.struck = G.t; p.tally.toss++; moment(p, 'fight'); const big = p.powers.includes('giant'), nut = kind === 'nut', wide = kind === 'ring' || kind === 'star'; if (kind === 'snow') p.hero.toss = 0.4; sound.play(nut ? 'pop' : 'toss');
   for (const side of p.powers.includes('triple') ? [-1, 0, 1] : [0]) {
     const aim = [side * 1.3 + (Math.random() - 0.5) * 1.2, 2 + Math.random() * 1.8];
     shoot({ kind, from: nut ? [aim[0], 11, -e.d + 0.6] : [p.x + (wide ? 0 : 0.5), kind === 'splash' ? 0.6 : 2.2, -p.dist - 0.6], to: () => [aim[0], nut ? 5 : aim[1], -e.d + (nut ? 0.6 : 1.8)], size: (big ? 0.66 : 0.34) * (nut ? 1.2 : 1), dur: (nut ? 0.5 : 0.62) + side * 0.05, arc: nut ? 0 : wide ? 0.3 : 1.8, flat: wide || kind === 'wind', hit: () => { if (e.done) return; if (!side) addStar(p); hurt(e, big ? 2 : 1, ...aim); } });
@@ -286,7 +296,7 @@ function stepPlayer(p, dt, away) {
     } else if (e.type === 'boss') {
       if (gap < STAND + 10 && !e.told) { e.told = e.saying = true; sound.say(BOSSES[e.land].intro).then(() => e.saying = false); } if (gap < STAND + 6) G.shot = 'boss';
       if (!e.done) { speed = Math.min(speed, Math.max(0, (gap - STAND) * 1.7)); const T = BOSSES[e.land], b = e.fight; if (b) { const busy = b.danger || b.hitting && !b.landed; if (!busy && T.fight === 'star' && I.pose('star')) o.pose = 'star'; if (!busy && T.fight === 'shout') o.roar = G.roar > 0.3; if (T.fight === 'clap' || T.fight === 'fly') I.jump = I.jump && busy; if (!busy && T.fight === 'fly' && I.flap > 0.2) o.fly = I.flap; } }
-      else { if (!s.done) { s.helped = e.helped; win(e, s, p, true); } const since = G.t - e.doneAt; if (since < 2.4) { speed = 0; o.cheer = true; } }
+      else { if (!s.done) { s.helped = e.helped; win(e, s, p, true); } const since = G.t - e.doneAt; if (since < 2.6) { speed = 0; o.cheer = true; } if (since > 2 && !e.shown) { e.shown = true; stage(e); } }
       if (gap < -1) next(p, e, s);
     } else if (e.type === 'chest') {
       const u = e.obj.userData; if (gap < 17) tell('chest', pickOne(LINES.chest)); stopAt(3.4);
@@ -410,6 +420,31 @@ function play(dt) {
   if (P.every(p => p.dist >= G.length - 7.05)) arrive();
 }
 
+// ---------- the end of a land: what everyone did there, with the best moments playing in a small window
+const inset = [], ROWS = [['stars', p => p.stars], ['firsts', (p, T) => G.two ? T.first : 0], ['jumps', (p, T) => T.jump], ['ducks', (p, T) => T.duck], ['seconds running', (p, T) => Math.round(T.run)], ['seconds flying', (p, T) => Math.round(T.fly)], ['poses', (p, T) => T.pose], ['bubbles popped', (p, T) => T.pop], ['freezes', (p, T) => T.freeze], ['animal walks', (p, T) => T.animal], ['sound games', (p, T) => T.sound], ['big roars', (p, T) => T.shout], ['quiet tiptoes', (p, T) => T.quiet], ['magic changes', (p, T) => T.spin], ['treasures', (p, T) => T.chest], ['throws', (p, T) => T.toss]];
+function screenFor(id) { const box = $(id), dots = box.querySelector('.dots'), name = box.querySelector('.name'), show = new Player(box.querySelector('canvas'), (c, i, n) => { name.textContent = G.two ? `${G.players[c.who]?.c.name || ''}: ${c.label}` : c.label; name.classList.remove('pop'); void name.offsetWidth; name.classList.add('pop'); dots.replaceChildren(...Array.from({ length: n }, (_, k) => { const d = document.createElement('i'); d.className = k === i ? 'on' : ''; return d; })); }); inset.push(show); return { play(list) { box.hidden = !list.length; show.play(list); }, stop() { box.hidden = true; show.stop(); } }; }
+const stageScreen = screenFor('stageShow'), endScreen = screenFor('endShow');
+function stage(e) {
+  const P = G.players, clips = G.stageClips = replay.finish(P.length); G.state = 'stage'; G.stageT = 0; G.stageTold = false; G.stageJumps = P.map(p => p.motion?.jumps || 0); P.forEach(p => { cue(p, null); banner(p.k, '', true); p.air = null; }); G.shots?.forEach(s => world.track.remove(s.m)); G.shots = [];
+  $('stageHead').textContent = `${LANDS[e.land].name} complete!`; $('stageNext').textContent = e.last ? 'To the party!' : 'Keep going';
+  $('stageTally').replaceChildren(...P.map(p => {
+    const was = p.stageWas || {}, T = Object.fromEntries(Object.entries(p.tally).map(([k, v]) => [k, v - (was[k] || 0)])), rows = ROWS.map(([n, f]) => [n, n === 'stars' ? p.stars - (was.stars || 0) : f(p, T)]).filter(q => q[1] > 0), top = [...rows.slice(0, 1), ...rows.slice(1).sort((a, b) => NICE(b[0]) - NICE(a[0])).slice(0, G.two ? 4 : 6)]; p.stageWas = { ...p.tally, stars: p.stars };
+    const d = document.createElement('div'); d.className = 'stat'; if (G.two) { const im = new Image(); im.src = G.faces[CAST.indexOf(p.c)]; im.alt = p.c.name; d.append(im); } const t = document.createElement('div'); t.append(...tally(top)); d.append(t); return d;
+  }));
+  show('recap'); stageScreen.play(clips); $('stageCard').classList.toggle('plain', !clips.length); $('stageNext').focus({ preventScroll: true }); sound.play('magic'); sound.say('All done! Look what you did!').then(() => { G.stageTold = true; });
+}
+const NICE = n => ({ firsts: 9, 'magic changes': 8, 'seconds flying': 7, 'animal walks': 7, 'big roars': 7, 'quiet tiptoes': 7, poses: 6, 'bubbles popped': 6, freezes: 6, 'sound games': 6, jumps: 5, 'seconds running': 4, ducks: 3, throws: 3, treasures: 2 }[n] || 0);
+// Nobody has to walk to the laptop: a jump goes on, and so does waiting.
+function stageStep(dt) {
+  G.stageT += dt; const P = G.players, wait = G.stageClips.length ? 16 : 8; $('stageBar').style.width = clamp(G.stageT / wait) * 100 + '%';
+  P.forEach(p => { p.hero.update(dt, G.t + p.k, { speed: 0, cheer: true, face: 0 }); }); if (G.stageT > 6 && !G.stageAsked) { G.stageAsked = true; if (!sound.speaking) sound.say('Jump to keep going!'); }
+  const hopped = G.stageT > 5 && P.some((p, k) => (p.motion?.jumps || 0) !== G.stageJumps[k] || keys['tap' + keysOf(p).up]); if (G.stageT < 5) P.forEach((p, k) => { G.stageJumps[k] = p.motion?.jumps || 0; keys['tap' + keysOf(p).up] = false; }); if (hopped || G.stageT > wait) stageOver();
+}
+function stageOver() {
+  if (G.state !== 'stage') return; stageScreen.stop(); replay.keep(G.stageClips); G.stageClips = []; G.stageAsked = false; sound.hush(); G.players.forEach(p => { const m = p.motion; if (m) { p.jumpsSeen = m.jumps; p.throwsSeen = m.throws; p.clapsSeen = m.claps; p.spinsSeen = m.spins; } }); for (const k in keys) keys[k] = false; G.lostFor = 0; G.state = 'play'; show('play'); document.activeElement?.blur?.();
+}
+$('stageNext').onclick = stageOver;
+
 // ---------- the party
 function arrive() {
   const P = G.players; G.state = 'end'; P.forEach(p => { cue(p, null); banner(p.k, '', true); p.air = null; p.hero.root.scale.setScalar(1); }); sound.play('party'); world.burst(0, 4, -2, 160, 1.6); sound.setMusic(0.6); sound.tempo = 1.05; sound.theme = 'party'; $('ear').hidden = true;
@@ -424,12 +459,12 @@ function arrive() {
   }
   const won = P.map(() => earn(TRIPS[G.trip])); countBook();
   $('won').replaceChildren(...won.map((s, i) => { const d = document.createElement('div'), t = document.createElement('span'); t.textContent = `${G.two ? P[i].c.name + ' got a ' : 'You got a '}${s.gold ? 'gold ' : 'new '}sticker: ${s.name}!`; d.append(sticker(s, G.faces, s.gold), t); return d; }));
-  setTimeout(() => { if (G.state === 'end') { $('won').hidden = $('end').hidden = false; sound.play('magic'); sound.say(G.two ? 'You each got a sticker!' : 'You got a sticker!'); } }, 2600);
+  setTimeout(() => { if (G.state === 'end') { $('won').hidden = $('end').hidden = false; endScreen.play(replay.best); sound.play('magic'); sound.say(G.two ? 'You each got a sticker!' : 'You got a sticker!'); } }, 2600);
 }
 const countBook = () => { $('bookCount').textContent = `${total()} of ${STICKERS.length}`; };
 function openBook() { const n = total(), all = STICKERS.length, from = document.activeElement; $('pages').replaceChildren(...book(G.faces)); $('bookNote').textContent = n === all ? 'Wow, the book is full! Now each trip turns a sticker gold.' : n ? `${n} of ${all} stickers. Every trip earns a new one.` : 'Finish a trip to earn your first sticker.'; $('book').hidden = false; $('bookShut').focus(); $('bookShut').onclick = () => { $('book').hidden = true; from?.focus?.(); }; sound.play('good'); }
 $('bookOpen').onclick = $('bookEnd').onclick = openBook; $('book').onkeydown = e => { if (e.key === 'Escape') $('bookShut').click(); }; countBook();
-const tally = rows => rows.filter(r => r[1] > 0).map(([n, v]) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = v; s.append(b, v === 1 ? n.replace(/s$/, '') : n); return s; });
+const tally = rows => rows.filter(r => r[1] > 0).map(([n, v]) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = v; s.append(b, v === 1 ? n.replace(/^(\w+)s\b|s$/, '$1') : n); return s; });
 function party(dt) {
   G.dist += (G.length - G.dist) * (1 - Math.exp(-dt * 1.6));
   for (const p of G.players) {
@@ -451,7 +486,7 @@ function mirror(cv) {
 }
 
 // ---------- screens
-function show(s) { for (const id of ['title', 'pick', 'setup', 'paused', 'end']) $(id).hidden = id !== s; $('hud').hidden = !['play', 'paused', 'end'].includes(s); document.body.classList.toggle('two', G.two); }
+function show(s) { for (const id of ['title', 'pick', 'setup', 'paused', 'recap', 'end']) $(id).hidden = id !== s; $('hud').hidden = !['play', 'paused', 'recap', 'end'].includes(s); document.body.classList.toggle('two', G.two); }
 function choose(two) { sound.start(); sound.theme = String(TRIPS[G.trip][0]); sound.zone = TRIPS[G.trip][0]; sound.tempo = 1; sound.setMusic(0.28); G.two = two; G.choosing = 0; G.state = 'pick'; show('pick'); drawPick(); sound.say(two ? 'Who is on the left?' : 'Who do you want to be?'); }
 function drawPick() {
   const [a, b] = G.chosen, now = G.choosing; $('pickHead').textContent = !G.two ? 'Who do you want to be?' : now ? 'Right player, who are you?' : 'Left player, who are you?';
@@ -487,11 +522,11 @@ function setup(dt) {
   if (all) { G.setupT += dt; if (G.setupT > 0.9) startTrip(); }
 }
 function startTrip() {
-  setTrip(); G.players.forEach(p => { p.cue = undefined; cue(p, null); }); [0, 1].forEach(k => banner(k, '', true)); G.state = 'play'; $('me').classList.remove('lost'); show('play'); $('me').hidden = !G.camera; $('keys').hidden = G.camera || G.two; $('keys2').hidden = G.camera || !G.two; sound.setMusic(0.55); G.players.forEach(p => banner(p.k, G.two ? 'Go!' : "Let's go!"));
+  endScreen.stop(); stageScreen.stop(); replay.wipe(); setTrip(); G.players.forEach(p => { p.cue = undefined; cue(p, null); }); [0, 1].forEach(k => banner(k, '', true)); G.state = 'play'; $('me').classList.remove('lost'); show('play'); $('me').hidden = !G.camera; $('keys').hidden = G.camera || G.two; $('keys2').hidden = G.camera || !G.two; sound.setMusic(0.55); G.players.forEach(p => banner(p.k, G.two ? 'Go!' : "Let's go!"));
 }
 function pause(on) { if (on && G.state === 'play') { G.state = 'paused'; sound.setMusic(0); sound.hush(); $('restSay').textContent = `Have a sip of water. ${G.players.map(p => p.c.name).join(' and ')} will wait.`; show('paused'); } else if (!on && G.state === 'paused') { G.state = 'play'; show('play'); sound.setMusic(0.55); } }
 function toTitle(to = 'title') {
-  G.players.forEach(disarm);   G.camera = false; G.ready = false; G.players.forEach(p => cue(p, null)); sound.hush(); sound.setMusic(0); world.build(300, false, TRIPS[G.trip]); G.dist = 0; G.players = []; G.state = to; onStage(heroOf(G.chosen[0])); show(to);
+  endScreen.stop(); stageScreen.stop(); G.stageClips = []; replay.wipe(); G.players.forEach(disarm); G.camera = false; G.ready = false; G.players.forEach(p => cue(p, null)); sound.hush(); sound.setMusic(0); world.build(300, false, TRIPS[G.trip]); G.dist = 0; G.players = []; G.state = to; onStage(heroOf(G.chosen[0])); show(to);
   if (tracker || stream) { if (tracker) { tracker.stopped = true; tracker.worker.terminate(); } tracker = null; stream?.getTracks().forEach(t => t.stop()); stream = null; voice.on = false; } // camera light goes off
 }
 G.faces = world.portraits(heroes); G.icons = world.icons(['shield', 'triple', 'giant', 'freeze', 'buddy']);
@@ -515,13 +550,15 @@ function step(dt) {
   if (G.state === 'title') { const h = heroOf(G.chosen[0]); h.root.position.set(0, 0, 0); h.update(dt, G.t, { speed: 0, face: -0.35, wave: true }); }
   if (G.state === 'pick' || G.state === 'setup') { shot = 'pick'; (G.two ? [0, 1] : [0]).forEach(k => { const h = heroOf(G.chosen[k]); h.root.position.set(G.two ? (k ? 1.25 : -1.25) : 0, 0, 0); h.update(dt, G.t + k, { speed: 0, face: 0, cheer: h.cheerUntil > G.t, wave: G.choosing === k || !G.two }); }); }
   if (G.state === 'setup') setup(dt);
+  if (G.state === 'play' && G.camera) replay.grab($('video'), !fine.value); if (G.state === 'stage') stageStep(dt); inset.forEach(q => q.tick(dt));
   if (G.state === 'play') { play(dt); shot = G.two ? (G.shot === 'face' ? 'face2' : G.shot === 'pop' ? 'pop2' : G.shot === 'boss' ? 'boss2' : 'run2') : G.shot; } else if (G.state === 'end') { party(dt); shot = 'party'; }
+  if (G.state === 'stage') shot = G.two ? 'face2' : 'face';
   if (G.state === 'paused') { G.players.forEach(p => p.hero.update(dt, G.t, { speed: 0, face: 0, wave: true })); shot = G.two ? 'face2' : 'face'; }
   if (!G.two && G.players[0] && G.state !== 'pick') { x = G.players[0].hero.root.position.x; y = G.players[0].hero.root.position.y; }
   if (G.state !== 'paused') prizes(dt);
   for (const p of G.players) if (p.cue) drawKid($('cue' + p.k).querySelector('svg'), p.cue, G.t);
-  if (G.camera && (G.state === 'play' || G.state === 'end') && (G.fr = !G.fr)) mirror($('camSmall'));
+  if (G.camera && (G.state === 'play' || G.state === 'end' || G.state === 'stage') && (G.fr = !G.fr)) mirror($('camSmall'));
   world.update(dt, G.dist, { x, y }, { shot, up: G.state === 'play' ? G.players.reduce((q, p) => q + (p.up || 0), 0) / G.players.length : 0, speed: G.state === 'play' ? G.speed : 0, cut: G.first === undefined, mood: G.state === 'end' || G.state === 'play' && G.said.party ? 'party' : G.state === 'play' && G.fighting ? 'boss' : '' }); G.first = 1;
 }
 world.build(300); onStage(heroOf(G.chosen[0])); show('title'); requestAnimationFrame(frame);
-window.roar = { G, step, world, voice, keys, sound, get motions() { return motions; } };
+window.roar = { G, replay, step, world, voice, keys, sound, get motions() { return motions; } };
